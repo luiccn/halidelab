@@ -1,0 +1,1243 @@
+{
+  "maxSrgbByteDelta" : 0,
+  "schemaVersion" : 1,
+  "stocks" : [
+    {
+      "cases" : [
+        {
+          "linearRgb" : [
+            0.0042357408,
+            0.0077886344,
+            0.011491697
+          ],
+          "srgbBytes" : [
+            14,
+            22,
+            28
+          ],
+          "vectorName" : "deep_shadow"
+        },
+        {
+          "linearRgb" : [
+            0.024825864,
+            0.02448211,
+            0.04003604
+          ],
+          "srgbBytes" : [
+            44,
+            43,
+            56
+          ],
+          "vectorName" : "shadow_zone3"
+        },
+        {
+          "linearRgb" : [
+            0.24594326,
+            0.27357823,
+            0.34688506
+          ],
+          "srgbBytes" : [
+            136,
+            143,
+            159
+          ],
+          "vectorName" : "middle_gray_18"
+        },
+        {
+          "linearRgb" : [
+            0.5997611,
+            0.36531174,
+            0.18989964
+          ],
+          "srgbBytes" : [
+            203,
+            163,
+            121
+          ],
+          "vectorName" : "skin_warm"
+        },
+        {
+          "linearRgb" : [
+            0.053517118,
+            0.5359426,
+            0.14359674
+          ],
+          "srgbBytes" : [
+            65,
+            193,
+            106
+          ],
+          "vectorName" : "emerald_foliage"
+        },
+        {
+          "linearRgb" : [
+            0.5199157,
+            0.66541845,
+            0.7643469
+          ],
+          "srgbBytes" : [
+            191,
+            213,
+            227
+          ],
+          "vectorName" : "bright_sky"
+        },
+        {
+          "linearRgb" : [
+            0.88897604,
+            0.8604263,
+            0.81396973
+          ],
+          "srgbBytes" : [
+            242,
+            239,
+            233
+          ],
+          "vectorName" : "hdr_specular"
+        },
+        {
+          "linearRgb" : [
+            0.56943613,
+            0.45930877,
+            0.29568577
+          ],
+          "srgbBytes" : [
+            199,
+            181,
+            148
+          ],
+          "vectorName" : "pushed_graded"
+        }
+      ],
+      "stockId" : "LIMINAL_640T"
+    },
+    {
+      "cases" : [
+        {
+          "linearRgb" : [
+            0.0012702952,
+            0.0066160513,
+            0.011422079
+          ],
+          "srgbBytes" : [
+            4,
+            19,
+            28
+          ],
+          "vectorName" : "deep_shadow"
+        },
+        {
+          "linearRgb" : [
+            0.014645882,
+            0.017933382,
+            0.037646994
+          ],
+          "srgbBytes" : [
+            32,
+            36,
+            55
+          ],
+          "vectorName" : "shadow_zone3"
+        },
+        {
+          "linearRgb" : [
+            0.28021353,
+            0.3464996,
+            0.49851814
+          ],
+          "srgbBytes" : [
+            144,
+            159,
+            187
+          ],
+          "vectorName" : "middle_gray_18"
+        },
+        {
+          "linearRgb" : [
+            0.729506,
+            0.39304736,
+            0.24634106
+          ],
+          "srgbBytes" : [
+            222,
+            168,
+            136
+          ],
+          "vectorName" : "skin_warm"
+        },
+        {
+          "linearRgb" : [
+            0.004151972,
+            0.6180758,
+            0.15964188
+          ],
+          "srgbBytes" : [
+            13,
+            206,
+            111
+          ],
+          "vectorName" : "emerald_foliage"
+        },
+        {
+          "linearRgb" : [
+            0.5694677,
+            0.7642104,
+            0.8964478
+          ],
+          "srgbBytes" : [
+            199,
+            226,
+            243
+          ],
+          "vectorName" : "bright_sky"
+        },
+        {
+          "linearRgb" : [
+            0.9740627,
+            0.92353576,
+            0.9115585
+          ],
+          "srgbBytes" : [
+            252,
+            246,
+            245
+          ],
+          "vectorName" : "hdr_specular"
+        },
+        {
+          "linearRgb" : [
+            0.7036045,
+            0.5414642,
+            0.36051115
+          ],
+          "srgbBytes" : [
+            218,
+            194,
+            162
+          ],
+          "vectorName" : "pushed_graded"
+        }
+      ],
+      "stockId" : "IMPOSSIBLE_640T"
+    },
+    {
+      "cases" : [
+        {
+          "linearRgb" : [
+            0.008688333,
+            0.007493189,
+            0.0071952892
+          ],
+          "srgbBytes" : [
+            23,
+            21,
+            20
+          ],
+          "vectorName" : "deep_shadow"
+        },
+        {
+          "linearRgb" : [
+            0.03347993,
+            0.025702633,
+            0.030564686
+          ],
+          "srgbBytes" : [
+            51,
+            44,
+            49
+          ],
+          "vectorName" : "shadow_zone3"
+        },
+        {
+          "linearRgb" : [
+            0.26371428,
+            0.23668285,
+            0.20964733
+          ],
+          "srgbBytes" : [
+            140,
+            134,
+            126
+          ],
+          "vectorName" : "middle_gray_18"
+        },
+        {
+          "linearRgb" : [
+            0.56920666,
+            0.3501725,
+            0.1514925
+          ],
+          "srgbBytes" : [
+            199,
+            160,
+            109
+          ],
+          "vectorName" : "skin_warm"
+        },
+        {
+          "linearRgb" : [
+            0.1307073,
+            0.47578782,
+            0.13372037
+          ],
+          "srgbBytes" : [
+            101,
+            183,
+            102
+          ],
+          "vectorName" : "emerald_foliage"
+        },
+        {
+          "linearRgb" : [
+            0.5177606,
+            0.6320632,
+            0.68316096
+          ],
+          "srgbBytes" : [
+            190,
+            208,
+            216
+          ],
+          "vectorName" : "bright_sky"
+        },
+        {
+          "linearRgb" : [
+            0.91667724,
+            0.86013955,
+            0.76801366
+          ],
+          "srgbBytes" : [
+            245,
+            239,
+            227
+          ],
+          "vectorName" : "hdr_specular"
+        },
+        {
+          "linearRgb" : [
+            0.55814594,
+            0.4230231,
+            0.21347101
+          ],
+          "srgbBytes" : [
+            197,
+            174,
+            127
+          ],
+          "vectorName" : "pushed_graded"
+        }
+      ],
+      "stockId" : "KODAK_PORTRA_400"
+    },
+    {
+      "cases" : [
+        {
+          "linearRgb" : [
+            0.00658885,
+            0.005367984,
+            0.0033564789
+          ],
+          "srgbBytes" : [
+            19,
+            16,
+            11
+          ],
+          "vectorName" : "deep_shadow"
+        },
+        {
+          "linearRgb" : [
+            0.02781145,
+            0.01887993,
+            0.020756282
+          ],
+          "srgbBytes" : [
+            46,
+            37,
+            40
+          ],
+          "vectorName" : "shadow_zone3"
+        },
+        {
+          "linearRgb" : [
+            0.3465256,
+            0.2613575,
+            0.15593228
+          ],
+          "srgbBytes" : [
+            159,
+            140,
+            110
+          ],
+          "vectorName" : "middle_gray_18"
+        },
+        {
+          "linearRgb" : [
+            0.7361893,
+            0.4012193,
+            0.036005918
+          ],
+          "srgbBytes" : [
+            223,
+            170,
+            53
+          ],
+          "vectorName" : "skin_warm"
+        },
+        {
+          "linearRgb" : [
+            0.08568094,
+            0.56185174,
+            0.04113756
+          ],
+          "srgbBytes" : [
+            83,
+            198,
+            57
+          ],
+          "vectorName" : "emerald_foliage"
+        },
+        {
+          "linearRgb" : [
+            0.602008,
+            0.6825965,
+            0.6796311
+          ],
+          "srgbBytes" : [
+            204,
+            215,
+            215
+          ],
+          "vectorName" : "bright_sky"
+        },
+        {
+          "linearRgb" : [
+            1.0220053,
+            0.9105526,
+            0.69974136
+          ],
+          "srgbBytes" : [
+            255,
+            245,
+            218
+          ],
+          "vectorName" : "hdr_specular"
+        },
+        {
+          "linearRgb" : [
+            0.74461854,
+            0.49640724,
+            0.08560142
+          ],
+          "srgbBytes" : [
+            224,
+            187,
+            83
+          ],
+          "vectorName" : "pushed_graded"
+        }
+      ],
+      "stockId" : "KODAK_GOLD_200"
+    },
+    {
+      "cases" : [
+        {
+          "linearRgb" : [
+            0.002680751,
+            0.0075455694,
+            0.0069589433
+          ],
+          "srgbBytes" : [
+            9,
+            21,
+            20
+          ],
+          "vectorName" : "deep_shadow"
+        },
+        {
+          "linearRgb" : [
+            0.021778617,
+            0.021368865,
+            0.02910143
+          ],
+          "srgbBytes" : [
+            41,
+            40,
+            48
+          ],
+          "vectorName" : "shadow_zone3"
+        },
+        {
+          "linearRgb" : [
+            0.27478513,
+            0.3297163,
+            0.3176325
+          ],
+          "srgbBytes" : [
+            143,
+            155,
+            153
+          ],
+          "vectorName" : "middle_gray_18"
+        },
+        {
+          "linearRgb" : [
+            0.6513943,
+            0.41812602,
+            0.15325728
+          ],
+          "srgbBytes" : [
+            211,
+            173,
+            109
+          ],
+          "vectorName" : "skin_warm"
+        },
+        {
+          "linearRgb" : [
+            0.007825528,
+            0.64167446,
+            0.091928
+          ],
+          "srgbBytes" : [
+            22,
+            210,
+            85
+          ],
+          "vectorName" : "emerald_foliage"
+        },
+        {
+          "linearRgb" : [
+            0.5741038,
+            0.7550107,
+            0.8243527
+          ],
+          "srgbBytes" : [
+            199,
+            225,
+            234
+          ],
+          "vectorName" : "bright_sky"
+        },
+        {
+          "linearRgb" : [
+            0.9579832,
+            0.93100095,
+            0.8802475
+          ],
+          "srgbBytes" : [
+            250,
+            247,
+            241
+          ],
+          "vectorName" : "hdr_specular"
+        },
+        {
+          "linearRgb" : [
+            0.63267064,
+            0.5504311,
+            0.2699475
+          ],
+          "srgbBytes" : [
+            208,
+            196,
+            142
+          ],
+          "vectorName" : "pushed_graded"
+        }
+      ],
+      "stockId" : "FUJI_SUPERIA_400"
+    },
+    {
+      "cases" : [
+        {
+          "linearRgb" : [
+            0.004430979,
+            0.0044967453,
+            0.0077355616
+          ],
+          "srgbBytes" : [
+            14,
+            14,
+            21
+          ],
+          "vectorName" : "deep_shadow"
+        },
+        {
+          "linearRgb" : [
+            0.046765573,
+            0.028996231,
+            0.05244142
+          ],
+          "srgbBytes" : [
+            61,
+            48,
+            65
+          ],
+          "vectorName" : "shadow_zone3"
+        },
+        {
+          "linearRgb" : [
+            0.344503,
+            0.26018372,
+            0.32454285
+          ],
+          "srgbBytes" : [
+            159,
+            139,
+            154
+          ],
+          "vectorName" : "middle_gray_18"
+        },
+        {
+          "linearRgb" : [
+            0.8587735,
+            0.37394458,
+            0.10552261
+          ],
+          "srgbBytes" : [
+            238,
+            165,
+            91
+          ],
+          "vectorName" : "skin_warm"
+        },
+        {
+          "linearRgb" : [
+            0.0064021586,
+            0.76505035,
+            0.004371234
+          ],
+          "srgbBytes" : [
+            19,
+            227,
+            14
+          ],
+          "vectorName" : "emerald_foliage"
+        },
+        {
+          "linearRgb" : [
+            0.6396495,
+            0.77276677,
+            0.97890687
+          ],
+          "srgbBytes" : [
+            209,
+            228,
+            253
+          ],
+          "vectorName" : "bright_sky"
+        },
+        {
+          "linearRgb" : [
+            1.1444056,
+            0.98455137,
+            1.0214633
+          ],
+          "srgbBytes" : [
+            255,
+            253,
+            255
+          ],
+          "vectorName" : "hdr_specular"
+        },
+        {
+          "linearRgb" : [
+            0.82530606,
+            0.5210013,
+            0.30112517
+          ],
+          "srgbBytes" : [
+            234,
+            191,
+            149
+          ],
+          "vectorName" : "pushed_graded"
+        }
+      ],
+      "stockId" : "FUJI_VELVIA_50"
+    },
+    {
+      "cases" : [
+        {
+          "linearRgb" : [
+            0.006182514,
+            0.0076406733,
+            0.011239509
+          ],
+          "srgbBytes" : [
+            18,
+            21,
+            27
+          ],
+          "vectorName" : "deep_shadow"
+        },
+        {
+          "linearRgb" : [
+            0.044982165,
+            0.03813848,
+            0.057542562
+          ],
+          "srgbBytes" : [
+            60,
+            55,
+            68
+          ],
+          "vectorName" : "shadow_zone3"
+        },
+        {
+          "linearRgb" : [
+            0.23079495,
+            0.23002477,
+            0.3167641
+          ],
+          "srgbBytes" : [
+            132,
+            132,
+            153
+          ],
+          "vectorName" : "middle_gray_18"
+        },
+        {
+          "linearRgb" : [
+            0.6708059,
+            0.35714355,
+            0.13939753
+          ],
+          "srgbBytes" : [
+            214,
+            161,
+            104
+          ],
+          "vectorName" : "skin_warm"
+        },
+        {
+          "linearRgb" : [
+            0.017578367,
+            0.5859835,
+            0.107939065
+          ],
+          "srgbBytes" : [
+            36,
+            201,
+            92
+          ],
+          "vectorName" : "emerald_foliage"
+        },
+        {
+          "linearRgb" : [
+            0.4789443,
+            0.6964711,
+            0.93419135
+          ],
+          "srgbBytes" : [
+            184,
+            217,
+            247
+          ],
+          "vectorName" : "bright_sky"
+        },
+        {
+          "linearRgb" : [
+            0.98356795,
+            0.937315,
+            0.99623644
+          ],
+          "srgbBytes" : [
+            253,
+            248,
+            255
+          ],
+          "vectorName" : "hdr_specular"
+        },
+        {
+          "linearRgb" : [
+            0.6190205,
+            0.45651403,
+            0.31983653
+          ],
+          "srgbBytes" : [
+            206,
+            180,
+            153
+          ],
+          "vectorName" : "pushed_graded"
+        }
+      ],
+      "stockId" : "KODAK_EKTACHROME_E100"
+    },
+    {
+      "cases" : [
+        {
+          "linearRgb" : [
+            0.003054,
+            0.003,
+            0.002886
+          ],
+          "srgbBytes" : [
+            10,
+            10,
+            10
+          ],
+          "vectorName" : "deep_shadow"
+        },
+        {
+          "linearRgb" : [
+            0.015911376,
+            0.015630035,
+            0.015036094
+          ],
+          "srgbBytes" : [
+            34,
+            34,
+            33
+          ],
+          "vectorName" : "shadow_zone3"
+        },
+        {
+          "linearRgb" : [
+            0.20631836,
+            0.20267029,
+            0.19496882
+          ],
+          "srgbBytes" : [
+            125,
+            124,
+            122
+          ],
+          "vectorName" : "middle_gray_18"
+        },
+        {
+          "linearRgb" : [
+            0.4541978,
+            0.44616678,
+            0.42921245
+          ],
+          "srgbBytes" : [
+            180,
+            178,
+            175
+          ],
+          "vectorName" : "skin_warm"
+        },
+        {
+          "linearRgb" : [
+            0.3158937,
+            0.31030816,
+            0.29851645
+          ],
+          "srgbBytes" : [
+            152,
+            151,
+            149
+          ],
+          "vectorName" : "emerald_foliage"
+        },
+        {
+          "linearRgb" : [
+            0.60149217,
+            0.59085673,
+            0.5684042
+          ],
+          "srgbBytes" : [
+            204,
+            202,
+            199
+          ],
+          "vectorName" : "bright_sky"
+        },
+        {
+          "linearRgb" : [
+            0.91336256,
+            0.89721274,
+            0.86311865
+          ],
+          "srgbBytes" : [
+            245,
+            243,
+            239
+          ],
+          "vectorName" : "hdr_specular"
+        },
+        {
+          "linearRgb" : [
+            0.47607204,
+            0.45348296,
+            0.4021685
+          ],
+          "srgbBytes" : [
+            183,
+            179,
+            170
+          ],
+          "vectorName" : "pushed_graded"
+        }
+      ],
+      "stockId" : "KODAK_TRIX_400"
+    },
+    {
+      "cases" : [
+        {
+          "linearRgb" : [
+            0.0064563667,
+            0.0064178593,
+            0.006353681
+          ],
+          "srgbBytes" : [
+            19,
+            19,
+            19
+          ],
+          "vectorName" : "deep_shadow"
+        },
+        {
+          "linearRgb" : [
+            0.027259018,
+            0.02709644,
+            0.026825475
+          ],
+          "srgbBytes" : [
+            46,
+            46,
+            46
+          ],
+          "vectorName" : "shadow_zone3"
+        },
+        {
+          "linearRgb" : [
+            0.1956975,
+            0.19453031,
+            0.192585
+          ],
+          "srgbBytes" : [
+            122,
+            122,
+            121
+          ],
+          "vectorName" : "middle_gray_18"
+        },
+        {
+          "linearRgb" : [
+            0.38352174,
+            0.38123432,
+            0.37742198
+          ],
+          "srgbBytes" : [
+            166,
+            166,
+            165
+          ],
+          "vectorName" : "skin_warm"
+        },
+        {
+          "linearRgb" : [
+            0.31769487,
+            0.31580007,
+            0.31264207
+          ],
+          "srgbBytes" : [
+            153,
+            152,
+            152
+          ],
+          "vectorName" : "emerald_foliage"
+        },
+        {
+          "linearRgb" : [
+            0.55594,
+            0.5526242,
+            0.547098
+          ],
+          "srgbBytes" : [
+            197,
+            196,
+            195
+          ],
+          "vectorName" : "bright_sky"
+        },
+        {
+          "linearRgb" : [
+            0.84588194,
+            0.8408369,
+            0.8324285
+          ],
+          "srgbBytes" : [
+            237,
+            236,
+            235
+          ],
+          "vectorName" : "hdr_specular"
+        },
+        {
+          "linearRgb" : [
+            0.40085414,
+            0.38638872,
+            0.35264006
+          ],
+          "srgbBytes" : [
+            170,
+            167,
+            160
+          ],
+          "vectorName" : "pushed_graded"
+        }
+      ],
+      "stockId" : "ILFORD_HP5_400"
+    },
+    {
+      "cases" : [
+        {
+          "linearRgb" : [
+            0.0033800837,
+            0.0034708711,
+            0.0036245112
+          ],
+          "srgbBytes" : [
+            11,
+            11,
+            12
+          ],
+          "vectorName" : "deep_shadow"
+        },
+        {
+          "linearRgb" : [
+            0.017278906,
+            0.01774301,
+            0.018528415
+          ],
+          "srgbBytes" : [
+            36,
+            36,
+            37
+          ],
+          "vectorName" : "shadow_zone3"
+        },
+        {
+          "linearRgb" : [
+            0.1931302,
+            0.19831759,
+            0.20709623
+          ],
+          "srgbBytes" : [
+            122,
+            123,
+            126
+          ],
+          "vectorName" : "middle_gray_18"
+        },
+        {
+          "linearRgb" : [
+            0.3955618,
+            0.4061864,
+            0.4241665
+          ],
+          "srgbBytes" : [
+            169,
+            171,
+            174
+          ],
+          "vectorName" : "skin_warm"
+        },
+        {
+          "linearRgb" : [
+            0.33511728,
+            0.3441184,
+            0.35935098
+          ],
+          "srgbBytes" : [
+            157,
+            158,
+            162
+          ],
+          "vectorName" : "emerald_foliage"
+        },
+        {
+          "linearRgb" : [
+            0.60238373,
+            0.6185635,
+            0.64594454
+          ],
+          "srgbBytes" : [
+            204,
+            206,
+            210
+          ],
+          "vectorName" : "bright_sky"
+        },
+        {
+          "linearRgb" : [
+            0.8587799,
+            0.88184637,
+            0.9208818
+          ],
+          "srgbBytes" : [
+            238,
+            241,
+            246
+          ],
+          "vectorName" : "hdr_specular"
+        },
+        {
+          "linearRgb" : [
+            0.4311278,
+            0.42929232,
+            0.4132721
+          ],
+          "srgbBytes" : [
+            175,
+            175,
+            172
+          ],
+          "vectorName" : "pushed_graded"
+        }
+      ],
+      "stockId" : "TECHNOIR_BW"
+    }
+  ],
+  "toleranceLinear" : 0.0001,
+  "vectors" : [
+    {
+      "name" : "deep_shadow",
+      "rawRgb" : [
+        0.005,
+        0.005,
+        0.006
+      ],
+      "recipe" : {
+        "exposureEv" : 0,
+        "grainIntensity" : 1,
+        "scanContrast" : 1,
+        "scanDensity" : 0,
+        "scanTint" : 0,
+        "scanWarmth" : 0
+      },
+      "x" : 11,
+      "y" : 29
+    },
+    {
+      "name" : "shadow_zone3",
+      "rawRgb" : [
+        0.04,
+        0.035,
+        0.045
+      ],
+      "recipe" : {
+        "exposureEv" : 0,
+        "grainIntensity" : 1,
+        "scanContrast" : 1,
+        "scanDensity" : 0,
+        "scanTint" : 0,
+        "scanWarmth" : 0
+      },
+      "x" : 43,
+      "y" : 17
+    },
+    {
+      "name" : "middle_gray_18",
+      "rawRgb" : [
+        0.18,
+        0.18,
+        0.18
+      ],
+      "recipe" : {
+        "exposureEv" : 0,
+        "grainIntensity" : 1,
+        "scanContrast" : 1,
+        "scanDensity" : 0,
+        "scanTint" : 0,
+        "scanWarmth" : 0
+      },
+      "x" : 100,
+      "y" : 100
+    },
+    {
+      "name" : "skin_warm",
+      "rawRgb" : [
+        0.42,
+        0.24,
+        0.15
+      ],
+      "recipe" : {
+        "exposureEv" : 0,
+        "grainIntensity" : 1,
+        "scanContrast" : 1,
+        "scanDensity" : 0,
+        "scanTint" : 0,
+        "scanWarmth" : 0
+      },
+      "x" : 211,
+      "y" : 88
+    },
+    {
+      "name" : "emerald_foliage",
+      "rawRgb" : [
+        0.1,
+        0.36,
+        0.12
+      ],
+      "recipe" : {
+        "exposureEv" : 0,
+        "grainIntensity" : 1,
+        "scanContrast" : 1,
+        "scanDensity" : 0,
+        "scanTint" : 0,
+        "scanWarmth" : 0
+      },
+      "x" : 64,
+      "y" : 192
+    },
+    {
+      "name" : "bright_sky",
+      "rawRgb" : [
+        0.32,
+        0.56,
+        0.92
+      ],
+      "recipe" : {
+        "exposureEv" : 0,
+        "grainIntensity" : 1,
+        "scanContrast" : 1,
+        "scanDensity" : 0,
+        "scanTint" : 0,
+        "scanWarmth" : 0
+      },
+      "x" : 305,
+      "y" : 42
+    },
+    {
+      "name" : "hdr_specular",
+      "rawRgb" : [
+        3.5,
+        2.8,
+        1.9
+      ],
+      "recipe" : {
+        "exposureEv" : 0,
+        "grainIntensity" : 1,
+        "scanContrast" : 1,
+        "scanDensity" : 0,
+        "scanTint" : 0,
+        "scanWarmth" : 0
+      },
+      "x" : 17,
+      "y" : 513
+    },
+    {
+      "name" : "pushed_graded",
+      "rawRgb" : [
+        0.22,
+        0.18,
+        0.14
+      ],
+      "recipe" : {
+        "exposureEv" : 0.65,
+        "grainIntensity" : 1.25,
+        "scanContrast" : 1.18,
+        "scanDensity" : -0.25,
+        "scanTint" : -0.2,
+        "scanWarmth" : 0.35
+      },
+      "x" : 77,
+      "y" : 123
+    }
+  ]
+}

@@ -1,7 +1,18 @@
 package com.halidelab.app.model
 
+import android.content.Context
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.json.Json
+import java.io.File
 
+@Serializable
 enum class StockCategory(val title: String) {
   CINEMA("CINEMA · NO REMJET"),
   COLOR_NEGATIVE("COLOR NEGATIVE"),
@@ -9,6 +20,7 @@ enum class StockCategory(val title: String) {
   BLACK_WHITE("BLACK & WHITE"),
 }
 
+@Serializable
 enum class EmulsionProcess {
   ECN2_PRINT,
   C41_RA4_PRINT,
@@ -17,7 +29,97 @@ enum class EmulsionProcess {
 }
 
 @Serializable
-enum class FilmStock(
+internal data class FilmStockCatalogFile(
+  val schemaVersion: Int = 1,
+  val defaultStockId: String = "LIMINAL_640T",
+  val macosDefaultStockId: String = "KODAK_PORTRA_400",
+  val stocks: List<FilmStockDto>,
+)
+
+@Serializable
+internal data class FilmStockDto(
+  val id: String,
+  val displayName: String,
+  val shortCode: String,
+  val category: StockCategory,
+  val process: EmulsionProcess,
+  val isoRating: Int,
+  val datasheetRef: String,
+  val balanceLabel: String,
+  val description: String,
+  val isMonochrome: Boolean,
+  val accentHex: String,
+  val tungstenKelvin: Float,
+  val halationThreshold: Float,
+  val halationIntensity: Float,
+  val halationSpreadFraction: Float,
+  val grainScale: Float,
+  val grainClumping: Float,
+  val shadowGrainSuppression: Float,
+  val negGamma: Float,
+  val paperGamma: Float,
+  val toeStrength: Float,
+  val shoulderStrength: Float,
+  val saturationBoost: Float,
+  val adjacencyStrength: Float,
+  val baseFloor: Float,
+  val spectralMatrix: List<Float>,
+  val scannerMatrix: List<Float>,
+  val channelToe: List<Float>,
+  val channelGamma: List<Float>,
+  val monochromeWeights: List<Float>,
+  val monochromePaperTone: List<Float>,
+  val shadowTintRgb: List<Float>,
+  val highlightTintRgb: List<Float>,
+) {
+  fun toModel(): FilmStock {
+    val hexClean = accentHex.removePrefix("#")
+    val parsedColor = (0xFF000000L or hexClean.toLong(16))
+    return FilmStock(
+      id = id,
+      displayName = displayName,
+      shortCode = shortCode,
+      category = category,
+      process = process,
+      isoRating = isoRating,
+      datasheetRef = datasheetRef,
+      balanceLabel = balanceLabel,
+      description = description,
+      isMonochrome = isMonochrome,
+      accentHex = parsedColor,
+      tungstenKelvin = tungstenKelvin,
+      halationThreshold = halationThreshold,
+      halationIntensity = halationIntensity,
+      halationSpreadFraction = halationSpreadFraction,
+      grainScale = grainScale,
+      grainClumping = grainClumping,
+      shadowGrainSuppression = shadowGrainSuppression,
+      negGamma = negGamma,
+      paperGamma = paperGamma,
+      toeStrength = toeStrength,
+      shoulderStrength = shoulderStrength,
+      saturationBoost = saturationBoost,
+      adjacencyStrength = adjacencyStrength,
+      baseFloor = baseFloor,
+      spectralMatrix = spectralMatrix.toFloatArray(),
+      scannerMatrix = scannerMatrix.toFloatArray(),
+      channelToe = channelToe.toFloatArray(),
+      channelGamma = channelGamma.toFloatArray(),
+      monochromeWeights = monochromeWeights.toFloatArray(),
+      monochromePaperTone = monochromePaperTone.toFloatArray(),
+      shadowTintRgb = shadowTintRgb.toFloatArray(),
+      highlightTintRgb = highlightTintRgb.toFloatArray(),
+    )
+  }
+}
+
+/**
+ * Film stock model loaded directly from `shared/film_stocks.json`.
+ * Serializes as its string ID (e.g. "KODAK_PORTRA_400") for backward-compatible frame storage.
+ */
+@Serializable(with = FilmStockIdSerializer::class)
+data class FilmStock(
+  val id: String,
   val displayName: String,
   val shortCode: String,
   val category: StockCategory,
@@ -28,287 +130,109 @@ enum class FilmStock(
   val description: String,
   val isMonochrome: Boolean,
   val accentHex: Long,
-  // Datasheet-calibrated physical emulsion parameters
   val tungstenKelvin: Float,
   val halationThreshold: Float,
   val halationIntensity: Float,
   val halationSpreadFraction: Float,
   val grainScale: Float,
   val grainClumping: Float,
-  val shadowGrainSuppression: Float, // Kodak DLT / T-Grain shadow noise control
-  val negGamma: Float,               // Negative or native slide characteristic slope
-  val paperGamma: Float,             // RA-4 / Silver print paper slope (1.0 for E-6 slides)
+  val shadowGrainSuppression: Float,
+  val negGamma: Float,
+  val paperGamma: Float,
   val toeStrength: Float,
   val shoulderStrength: Float,
   val saturationBoost: Float,
-  val adjacencyStrength: Float,      // DIR coupler / Eberhard edge acutance
-  val baseFloor: Float,              // Linear D-max black floor (0.002-0.0055 linear = rich film black)
+  val adjacencyStrength: Float,
+  val baseFloor: Float,
+  val spectralMatrix: FloatArray,
+  val scannerMatrix: FloatArray,
+  val channelToe: FloatArray,
+  val channelGamma: FloatArray,
+  val monochromeWeights: FloatArray,
+  val monochromePaperTone: FloatArray,
+  val shadowTintRgb: FloatArray,
+  val highlightTintRgb: FloatArray,
 ) {
-  LIMINAL_640T(
-    displayName = "Liminal 640T",
-    shortCode = "640T",
-    category = StockCategory.CINEMA,
-    process = EmulsionProcess.ECN2_PRINT,
-    isoRating = 640,
-    datasheetRef = "Vision3 500T H-1-5219 · RMS 9.5",
-    balanceLabel = "3200K TUNGSTEN · NO REMJET · ECN-2",
-    description = "Tungsten-balanced cinema color negative without remjet backing. Iconic crimson halation around specular highlights, DLT fine shadow grain, and cool teal shadows.",
-    isMonochrome = false,
-    accentHex = 0xFFE87A45,
-    tungstenKelvin = 3200f,
-    halationThreshold = 0.72f,
-    halationIntensity = 1.05f,
-    halationSpreadFraction = 0.016f,
-    grainScale = 0.88f,
-    grainClumping = 0.36f,
-    shadowGrainSuppression = 0.35f,
-    negGamma = 0.64f,
-    paperGamma = 1.92f,
-    toeStrength = 0.22f,
-    shoulderStrength = 1.08f,
-    saturationBoost = 1.08f,
-    adjacencyStrength = 0.26f,
-    baseFloor = 0.0038f,
-  ),
-  IMPOSSIBLE_640T(
-    displayName = "Impossible 640T",
-    shortCode = "IMP 640T",
-    category = StockCategory.CINEMA,
-    process = EmulsionProcess.ECN2_PRINT,
-    isoRating = 640,
-    datasheetRef = "Vision3 500T Pushed +1.5 · RMS 13",
-    balanceLabel = "3200K PUSHED +1.5 · HIGH HALATION",
-    description = "Pushed experimental tungsten cinema stock with heightened crimson-amber halation, punchier shadows, electric cyan highlights, and expressive silver grain.",
-    isMonochrome = false,
-    accentHex = 0xFFE0485A,
-    tungstenKelvin = 2950f,
-    halationThreshold = 0.58f,
-    halationIntensity = 1.48f,
-    halationSpreadFraction = 0.022f,
-    grainScale = 1.24f,
-    grainClumping = 0.54f,
-    shadowGrainSuppression = 0.15f,
-    negGamma = 0.72f,
-    paperGamma = 2.04f,
-    toeStrength = 0.28f,
-    shoulderStrength = 0.96f,
-    saturationBoost = 1.18f,
-    adjacencyStrength = 0.30f,
-    baseFloor = 0.0030f,
-  ),
-  KODAK_PORTRA_400(
-    displayName = "Kodak Portra 400",
-    shortCode = "PORTRA 400",
-    category = StockCategory.COLOR_NEGATIVE,
-    process = EmulsionProcess.C41_RA4_PRINT,
-    isoRating = 400,
-    datasheetRef = "Kodak E-4050 · PGI 46 · Endura RA-4",
-    balanceLabel = "5500K DAYLIGHT · FINE T-GRAIN · RA-4",
-    description = "Calibrated from Kodak E-4050 onto Endura RA-4 paper. Ultra-fine T-grain, rich natural blacks, enormous +4-stop pastel highlight latitude, golden-peach skin tones, and refined sage greens.",
-    isMonochrome = false,
-    accentHex = 0xFFE6B67A,
-    tungstenKelvin = 5500f,
-    halationThreshold = 1.40f,
-    halationIntensity = 0.12f,
-    halationSpreadFraction = 0.008f,
-    grainScale = 0.62f,
-    grainClumping = 0.22f,
-    shadowGrainSuppression = 0.40f,
-    negGamma = 0.58f,
-    paperGamma = 2.06f,
-    toeStrength = 0.20f,
-    shoulderStrength = 1.28f,
-    saturationBoost = 0.96f,
-    adjacencyStrength = 0.20f,
-    baseFloor = 0.0042f,
-  ),
-  KODAK_GOLD_200(
-    displayName = "Kodak Gold 200",
-    shortCode = "GOLD 200",
-    category = StockCategory.COLOR_NEGATIVE,
-    process = EmulsionProcess.C41_RA4_PRINT,
-    isoRating = 200,
-    datasheetRef = "Kodak E-7022 · PGI 44 · RA-4",
-    balanceLabel = "5500K DAYLIGHT · WARM GOLDEN NEGATIVE",
-    description = "Beloved sunlit consumer negative with rich honey-amber midtones, saturated warm yellows and reds, crisp RA-4 shadows, and nostalgic medium grain.",
-    isMonochrome = false,
-    accentHex = 0xFFF2C14E,
-    tungstenKelvin = 5500f,
-    halationThreshold = 1.30f,
-    halationIntensity = 0.16f,
-    halationSpreadFraction = 0.009f,
-    grainScale = 0.78f,
-    grainClumping = 0.36f,
-    shadowGrainSuppression = 0.22f,
-    negGamma = 0.64f,
-    paperGamma = 2.08f,
-    toeStrength = 0.24f,
-    shoulderStrength = 1.06f,
-    saturationBoost = 1.15f,
-    adjacencyStrength = 0.24f,
-    baseFloor = 0.0036f,
-  ),
-  FUJI_SUPERIA_400(
-    displayName = "Fuji Superia 400",
-    shortCode = "SUPERIA",
-    category = StockCategory.COLOR_NEGATIVE,
-    process = EmulsionProcess.C41_RA4_PRINT,
-    isoRating = 400,
-    datasheetRef = "Fuji AF3-067E · 4th Color Layer · Frontier",
-    balanceLabel = "5500K DAYLIGHT · 4TH CYAN-GREEN LAYER",
-    description = "Cult street negative featuring Fujifilm's 4th cyan-green layer—lush emerald foliage, subtle cool-mint shadow depth, punchy reds, and lively medium grain.",
-    isMonochrome = false,
-    accentHex = 0xFF4BB583,
-    tungstenKelvin = 5500f,
-    halationThreshold = 1.32f,
-    halationIntensity = 0.14f,
-    halationSpreadFraction = 0.009f,
-    grainScale = 0.84f,
-    grainClumping = 0.38f,
-    shadowGrainSuppression = 0.20f,
-    negGamma = 0.66f,
-    paperGamma = 2.05f,
-    toeStrength = 0.25f,
-    shoulderStrength = 1.02f,
-    saturationBoost = 1.12f,
-    adjacencyStrength = 0.28f,
-    baseFloor = 0.0034f,
-  ),
-  FUJI_VELVIA_50(
-    displayName = "Fujichrome Velvia 50",
-    shortCode = "VELVIA 50",
-    category = StockCategory.SLIDE_E6,
-    process = EmulsionProcess.E6_SLIDE,
-    isoRating = 50,
-    datasheetRef = "Fuji AF3-096E · RMS 9 · 160 lp/mm",
-    balanceLabel = "5500K E-6 SLIDE · HYPER CHROMA",
-    description = "Iconic landscape reversal film calibrated from AF3-096E. Razor-fine RMS 9 micro-grain, steep E-6 S-curve, deep velvety D-max blacks, jewel emeralds, and rich magenta sunsets.",
-    isMonochrome = false,
-    accentHex = 0xFFD9539B,
-    tungstenKelvin = 5500f,
-    halationThreshold = 1.55f,
-    halationIntensity = 0.09f,
-    halationSpreadFraction = 0.007f,
-    grainScale = 0.45f,
-    grainClumping = 0.16f,
-    shadowGrainSuppression = 0.45f,
-    negGamma = 1.32f,
-    paperGamma = 1.00f,
-    toeStrength = 0.42f,
-    shoulderStrength = 0.78f,
-    saturationBoost = 1.28f,
-    adjacencyStrength = 0.36f,
-    baseFloor = 0.0020f,
-  ),
-  KODAK_EKTACHROME_E100(
-    displayName = "Ektachrome E100",
-    shortCode = "E100",
-    category = StockCategory.SLIDE_E6,
-    process = EmulsionProcess.E6_SLIDE,
-    isoRating = 100,
-    datasheetRef = "Kodak E-4000 · RMS 8 · E-6 Slide",
-    balanceLabel = "5500K E-6 SLIDE · CRISP NEUTRAL",
-    description = "Modern daylight transparency film with virtually grainless RMS 8 detail, cool azure skies, clean neutral whites, and crisp cinematic slide contrast.",
-    isMonochrome = false,
-    accentHex = 0xFF5FA8E6,
-    tungstenKelvin = 5500f,
-    halationThreshold = 1.55f,
-    halationIntensity = 0.09f,
-    halationSpreadFraction = 0.007f,
-    grainScale = 0.42f,
-    grainClumping = 0.15f,
-    shadowGrainSuppression = 0.48f,
-    negGamma = 1.22f,
-    paperGamma = 1.00f,
-    toeStrength = 0.34f,
-    shoulderStrength = 0.86f,
-    saturationBoost = 1.18f,
-    adjacencyStrength = 0.32f,
-    baseFloor = 0.0024f,
-  ),
-  KODAK_TRIX_400(
-    displayName = "Kodak Tri-X 400",
-    shortCode = "TRI-X 400",
-    category = StockCategory.BLACK_WHITE,
-    process = EmulsionProcess.BW_SILVER_PRINT,
-    isoRating = 400,
-    datasheetRef = "Kodak F-4017 · D-76 CI 0.56 · RMS 17",
-    balanceLabel = "PANCHROMATIC · CUBIC GRAIN · GRADE 3",
-    description = "The photojournalism legend calibrated from Kodak F-4017 (D-76 1:1). Gritty RMS 17 cubic grain, long-toe punchy blacks, luminous highlights, fierce edge acutance, and warm fiber tone.",
-    isMonochrome = true,
-    accentHex = 0xFFE3DAC9,
-    tungstenKelvin = 5000f,
-    halationThreshold = 1.20f,
-    halationIntensity = 0.18f,
-    halationSpreadFraction = 0.009f,
-    grainScale = 1.34f,
-    grainClumping = 0.62f,
-    shadowGrainSuppression = 0.10f,
-    negGamma = 0.62f,
-    paperGamma = 2.22f,
-    toeStrength = 0.34f,
-    shoulderStrength = 0.90f,
-    saturationBoost = 0f,
-    adjacencyStrength = 0.56f,
-    baseFloor = 0.0030f,
-  ),
-  ILFORD_HP5_400(
-    displayName = "Ilford HP5 Plus",
-    shortCode = "HP5+ 400",
-    category = StockCategory.BLACK_WHITE,
-    process = EmulsionProcess.BW_SILVER_PRINT,
-    isoRating = 400,
-    datasheetRef = "Ilford HP5+ · ID-11 G-bar 0.62 · RMS 16",
-    balanceLabel = "PANCHROMATIC · WIDE LATITUDE · BARYTA",
-    description = "Classic British documentary silver film calibrated onto Grade 2 baryta paper—deep neutral blacks, open shadow curl detail, creamy midtones, and timeless RMS 16 organic grain.",
-    isMonochrome = true,
-    accentHex = 0xFFAEBAC6,
-    tungstenKelvin = 5000f,
-    halationThreshold = 1.30f,
-    halationIntensity = 0.14f,
-    halationSpreadFraction = 0.008f,
-    grainScale = 1.12f,
-    grainClumping = 0.46f,
-    shadowGrainSuppression = 0.18f,
-    negGamma = 0.58f,
-    paperGamma = 1.98f,
-    toeStrength = 0.20f,
-    shoulderStrength = 1.16f,
-    saturationBoost = 0f,
-    adjacencyStrength = 0.36f,
-    baseFloor = 0.0040f,
-  ),
-  TECHNOIR_BW(
-    displayName = "Technoir BW",
-    shortCode = "NOIR 800",
-    category = StockCategory.BLACK_WHITE,
-    process = EmulsionProcess.BW_SILVER_PRINT,
-    isoRating = 800,
-    datasheetRef = "High-Speed Cinema B&W · RMS 15 · Selenium",
-    balanceLabel = "ISO 800 CINEMA · SELENIUM SILVER",
-    description = "High-speed panchromatic cinema monochrome with tabular silver halide crystals, obsidian noir shadows, subtle specular bloom, and selenium-cooled silver highlights.",
-    isMonochrome = true,
-    accentHex = 0xFF8FA7BD,
-    tungstenKelvin = 4800f,
-    halationThreshold = 0.80f,
-    halationIntensity = 0.40f,
-    halationSpreadFraction = 0.011f,
-    grainScale = 1.20f,
-    grainClumping = 0.50f,
-    shadowGrainSuppression = 0.15f,
-    negGamma = 0.64f,
-    paperGamma = 2.12f,
-    toeStrength = 0.28f,
-    shoulderStrength = 0.94f,
-    saturationBoost = 0f,
-    adjacencyStrength = 0.48f,
-    baseFloor = 0.0028f,
-  ),
+  override fun equals(other: Any?): Boolean = (other as? FilmStock)?.id == id
+  override fun hashCode(): Int = id.hashCode()
+
+  companion object {
+    val entries: List<FilmStock>
+      get() = FilmStockCatalog.all
+
+    val defaultStock: FilmStock
+      get() = FilmStockCatalog.defaultStock
+
+    fun byId(id: String): FilmStock = FilmStockCatalog.byId(id)
+  }
+}
+
+object FilmStockCatalog {
+  private val json = Json { ignoreUnknownKeys = true }
+
+  @Volatile
+  private var loaded: List<FilmStock>? = null
+
+  @Volatile
+  private var defaultId: String = "LIMINAL_640T"
+
+  val all: List<FilmStock>
+    get() = loaded ?: loadFromFallbackFilesystem()
+
+  val defaultStock: FilmStock
+    get() = byId(defaultId)
+
+  fun initialize(context: Context) {
+    if (loaded != null) return
+    val text = context.assets.open("film_stocks.json").bufferedReader().use { it.readText() }
+    parseAndStore(text)
+  }
+
+  fun initializeFromJson(jsonText: String) {
+    parseAndStore(jsonText)
+  }
+
+  fun byId(id: String): FilmStock {
+    val list = all
+    return list.firstOrNull { it.id == id } ?: list.first()
+  }
+
+  private fun parseAndStore(jsonText: String) {
+    val parsed = json.decodeFromString<FilmStockCatalogFile>(jsonText)
+    defaultId = parsed.defaultStockId
+    loaded = parsed.stocks.map { it.toModel() }
+  }
+
+  private fun loadFromFallbackFilesystem(): List<FilmStock> {
+    // Supports JVM unit tests running from either repo root or app/ module directory
+    val candidates = listOf(
+      File("../shared/film_stocks.json"),
+      File("shared/film_stocks.json"),
+      File("app/src/main/assets/film_stocks.json"),
+    )
+    val file = candidates.firstOrNull { it.exists() }
+      ?: error("Unable to locate shared/film_stocks.json (call FilmStockCatalog.initialize(context) on Android)")
+    parseAndStore(file.readText())
+    return loaded!!
+  }
+}
+
+object FilmStockIdSerializer : KSerializer<FilmStock> {
+  override val descriptor: SerialDescriptor =
+    PrimitiveSerialDescriptor("FilmStock", PrimitiveKind.STRING)
+
+  override fun serialize(encoder: Encoder, value: FilmStock) {
+    encoder.encodeString(value.id)
+  }
+
+  override fun deserialize(decoder: Decoder): FilmStock {
+    return FilmStockCatalog.byId(decoder.decodeString())
+  }
 }
 
 @Serializable
 data class DevelopSettings(
-  val stock: FilmStock = FilmStock.LIMINAL_640T,
+  val stock: FilmStock = FilmStock.defaultStock,
   val exposureEv: Float = 0.0f,
   val scanDensity: Float = 0.0f,
   val scanContrast: Float = 1.0f,

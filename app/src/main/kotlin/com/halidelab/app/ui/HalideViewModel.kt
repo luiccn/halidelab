@@ -28,6 +28,10 @@ sealed interface HalideRoute {
 }
 
 class HalideViewModel(application: Application) : AndroidViewModel(application) {
+  init {
+    com.halidelab.app.model.FilmStockCatalog.initialize(application.applicationContext)
+  }
+
   val repository = DarkroomRepository(application.applicationContext)
 
   val frames: StateFlow<List<FilmFrame>> = repository.frames
@@ -35,7 +39,7 @@ class HalideViewModel(application: Application) : AndroidViewModel(application) 
   val livePreviews = repository.livePreviews
   val imageVersion = repository.imageVersion
 
-  private val _selectedStock = MutableStateFlow(FilmStock.LIMINAL_640T)
+  private val _selectedStock = MutableStateFlow(FilmStock.defaultStock)
   val selectedStock: StateFlow<FilmStock> = _selectedStock.asStateFlow()
 
   private val _backStack = MutableStateFlow<List<HalideRoute>>(listOf(HalideRoute.Camera))

@@ -613,127 +613,30 @@ object SilverHalidePhysicsEngine {
     val gammaB: Float,
   )
 
-  private fun channelCurveOffsets(stock: FilmStock): ChannelCurveSpec = when (stock) {
-    FilmStock.LIMINAL_640T -> ChannelCurveSpec(0.92f, 1.00f, 1.12f, 1.03f, 1.00f, 0.96f)
-    FilmStock.IMPOSSIBLE_640T -> ChannelCurveSpec(0.88f, 1.00f, 1.16f, 1.06f, 1.00f, 0.94f)
-    FilmStock.KODAK_PORTRA_400 -> ChannelCurveSpec(0.96f, 1.00f, 1.06f, 0.98f, 1.00f, 0.96f)
-    FilmStock.KODAK_GOLD_200 -> ChannelCurveSpec(0.90f, 0.98f, 1.14f, 1.04f, 1.01f, 0.93f)
-    FilmStock.FUJI_SUPERIA_400 -> ChannelCurveSpec(1.06f, 0.92f, 1.04f, 1.01f, 1.04f, 0.98f)
-    FilmStock.FUJI_VELVIA_50 -> ChannelCurveSpec(0.98f, 0.96f, 1.04f, 1.05f, 1.04f, 1.02f)
-    FilmStock.KODAK_EKTACHROME_E100 -> ChannelCurveSpec(1.02f, 1.00f, 0.96f, 1.01f, 1.00f, 1.04f)
-    else -> ChannelCurveSpec(1f, 1f, 1f, 1f, 1f, 1f)
-  }
+  private fun channelCurveOffsets(stock: FilmStock): ChannelCurveSpec = ChannelCurveSpec(
+    toeR = stock.channelToe[0],
+    toeG = stock.channelToe[1],
+    toeB = stock.channelToe[2],
+    gammaR = stock.channelGamma[0],
+    gammaG = stock.channelGamma[1],
+    gammaB = stock.channelGamma[2],
+  )
 
-  private fun monochromeSpectralWeights(stock: FilmStock): Triple<Float, Float, Float> = when (stock) {
-    // Tri-X: warm red sensitivity smooths skin and dramatically deepens blue skies
-    FilmStock.KODAK_TRIX_400 -> Triple(0.38f, 0.51f, 0.11f)
-    // HP5 Plus: balanced documentary panchromatic curve
-    FilmStock.ILFORD_HP5_400 -> Triple(0.31f, 0.56f, 0.13f)
-    // Technoir: slightly stronger blue/cyan response for moody neon-noir shadows
-    else -> Triple(0.28f, 0.56f, 0.16f)
-  }
+  private fun monochromeSpectralWeights(stock: FilmStock): Triple<Float, Float, Float> =
+    Triple(stock.monochromeWeights[0], stock.monochromeWeights[1], stock.monochromeWeights[2])
 
-  private fun monochromePaperTone(stock: FilmStock): Triple<Float, Float, Float> = when (stock) {
-    // Classic warm fiber-base silver gelatin darkroom print
-    FilmStock.KODAK_TRIX_400 -> Triple(1.018f, 1.000f, 0.962f)
-    // Neutral creamy baryta paper
-    FilmStock.ILFORD_HP5_400 -> Triple(1.006f, 1.000f, 0.990f)
-    // Selenium-cooled silver cinema tone
-    else -> Triple(0.968f, 0.994f, 1.038f)
-  }
+  private fun monochromePaperTone(stock: FilmStock): Triple<Float, Float, Float> =
+    Triple(stock.monochromePaperTone[0], stock.monochromePaperTone[1], stock.monochromePaperTone[2])
 
-  private fun spectralSensitivityMatrix(stock: FilmStock): FloatArray {
-    return when (stock) {
-      FilmStock.LIMINAL_640T -> floatArrayOf(
-        // Tungsten 3200K native balance -> daylight tilts cool cyan, tungsten balances warm-neutral
-        0.92f, 0.08f, 0.01f,
-        0.03f, 0.96f, 0.05f,
-        0.00f, 0.06f, 1.14f,
-      )
-      FilmStock.IMPOSSIBLE_640T -> floatArrayOf(
-        0.95f, 0.06f, -0.02f,
-        0.02f, 0.94f, 0.08f,
-        -0.01f, 0.08f, 1.24f,
-      )
-      FilmStock.KODAK_PORTRA_400 -> floatArrayOf(
-        // Golden-peach skin tones, soft olive-sage greens, gentle luminous warmth
-        1.04f, 0.05f, -0.02f,
-        0.02f, 0.97f, 0.03f,
-        -0.01f, 0.04f, 0.94f,
-      )
-      FilmStock.KODAK_GOLD_200 -> floatArrayOf(
-        // Rich warm honey-amber reds & yellows, nostalgic sunlit cast
-        1.08f, 0.07f, -0.04f,
-        0.04f, 0.98f, -0.01f,
-        -0.03f, 0.03f, 0.90f,
-      )
-      FilmStock.FUJI_SUPERIA_400 -> floatArrayOf(
-        // Fujifilm 4th cyan-green layer: vivid emerald foliage, crisp reds, cool street balance
-        1.02f, -0.02f, 0.03f,
-        -0.02f, 1.07f, 0.04f,
-        0.01f, 0.04f, 1.02f,
-      )
-      FilmStock.FUJI_VELVIA_50 -> floatArrayOf(
-        // Legendary E-6 reversal separation: jewel emeralds, deep magenta skies, electric blues
-        1.14f, -0.08f, 0.05f,
-        -0.06f, 1.13f, -0.02f,
-        0.04f, -0.05f, 1.10f,
-      )
-      FilmStock.KODAK_EKTACHROME_E100 -> floatArrayOf(
-        // Clean cool-neutral slide transparency with azure blues & faithful crimsons
-        1.04f, -0.02f, 0.00f,
-        -0.01f, 1.02f, 0.01f,
-        0.00f, 0.02f, 1.08f,
-      )
-      else -> floatArrayOf(
-        1.0f, 0f, 0f,
-        0f, 1.0f, 0f,
-        0f, 0f, 1.0f,
-      )
-    }
-  }
+  private fun spectralSensitivityMatrix(stock: FilmStock): FloatArray = stock.spectralMatrix
 
   private fun applyScannerColorMatrix(r: Float, g: Float, b: Float, stock: FilmStock): Triple<Float, Float, Float> {
-    return when (stock) {
-      FilmStock.LIMINAL_640T -> Triple(
-        max(0f, 1.12f * r - 0.07f * g - 0.03f * b),
-        max(0f, -0.04f * r + 1.06f * g - 0.01f * b),
-        max(0f, -0.03f * r + 0.05f * g + 0.97f * b),
-      )
-      FilmStock.IMPOSSIBLE_640T -> Triple(
-        max(0f, 1.20f * r - 0.11f * g - 0.04f * b),
-        max(0f, -0.06f * r + 1.08f * g + 0.02f * b),
-        max(0f, -0.05f * r + 0.08f * g + 1.02f * b),
-      )
-      FilmStock.KODAK_PORTRA_400 -> Triple(
-        // Creamy golden skin harmony, muted gentle greens, airy skies
-        max(0f, 1.05f * r + 0.02f * g - 0.02f * b),
-        max(0f, 0.01f * r + 0.99f * g + 0.01f * b),
-        max(0f, -0.01f * r + 0.04f * g + 0.95f * b),
-      )
-      FilmStock.KODAK_GOLD_200 -> Triple(
-        max(0f, 1.12f * r + 0.02f * g - 0.05f * b),
-        max(0f, 0.02f * r + 1.03f * g - 0.03f * b),
-        max(0f, -0.04f * r + 0.02f * g + 0.94f * b),
-      )
-      FilmStock.FUJI_SUPERIA_400 -> Triple(
-        max(0f, 1.08f * r - 0.04f * g + 0.02f * b),
-        max(0f, -0.03f * r + 1.09f * g - 0.01f * b),
-        max(0f, 0.01f * r + 0.03f * g + 1.01f * b),
-      )
-      FilmStock.FUJI_VELVIA_50 -> Triple(
-        // Intense reversal chromogenic dye purity (crimson-magenta + deep emerald + cobalt)
-        max(0f, 1.24f * r - 0.14f * g + 0.03f * b),
-        max(0f, -0.09f * r + 1.20f * g - 0.06f * b),
-        max(0f, 0.02f * r - 0.08f * g + 1.16f * b),
-      )
-      FilmStock.KODAK_EKTACHROME_E100 -> Triple(
-        max(0f, 1.10f * r - 0.05f * g - 0.01f * b),
-        max(0f, -0.02f * r + 1.06f * g - 0.02f * b),
-        max(0f, -0.02f * r + 0.02f * g + 1.09f * b),
-      )
-      else -> Triple(r, g, b)
-    }
+    val sc = stock.scannerMatrix
+    return Triple(
+      max(0f, sc[0] * r + sc[1] * g + sc[2] * b),
+      max(0f, sc[3] * r + sc[4] * g + sc[5] * b),
+      max(0f, sc[6] * r + sc[7] * g + sc[8] * b),
+    )
   }
 
   private fun applyChroma(r: Float, g: Float, b: Float, satBoost: Float): Triple<Float, Float, Float> {
@@ -747,53 +650,75 @@ object SilverHalidePhysicsEngine {
   }
 
   private fun applyStockToneCharacter(r: Float, g: Float, b: Float, stock: FilmStock): Triple<Float, Float, Float> {
-    // True linear radiometric shadow/highlight tinting (0.001-0.005 linear preserves deep film blacks without milky lift)
     val luma = (0.2126f * r + 0.7152f * g + 0.0722f * b).coerceIn(0f, 1.2f)
     val shadowMask = exp(-luma * 14f)
     val highMask = (max(0f, luma - 0.35f) / 0.65f).coerceIn(0f, 1f).pow(1.5f)
+    val st = stock.shadowTintRgb
+    val ht = stock.highlightTintRgb
+    return Triple(
+      max(0f, r + shadowMask * st[0] + highMask * ht[0]),
+      max(0f, g + shadowMask * st[1] + highMask * ht[1]),
+      max(0f, b + shadowMask * st[2] + highMask * ht[2]),
+    )
+  }
 
-    return when (stock) {
-      FilmStock.LIMINAL_640T -> Triple(
-        max(0f, r - shadowMask * 0.0015f),
-        max(0f, g + shadowMask * 0.0022f),
-        max(0f, b + shadowMask * 0.0052f),
+  /**
+   * Pure deterministic single-pixel pipeline exposed for cross-platform Kotlin/Swift golden parity tests.
+   */
+  fun developSinglePixelForParity(
+    x: Int,
+    y: Int,
+    rawR: Float,
+    rawG: Float,
+    rawB: Float,
+    settings: DevelopSettings,
+  ): Triple<Float, Float, Float> {
+    val stock = settings.stock
+    val evGain = 2.0.pow(settings.exposureEv.toDouble()).toFloat()
+    val sm = stock.spectralMatrix
+    val lr = max(0f, rawR * evGain)
+    val lg = max(0f, rawG * evGain)
+    val lb = max(0f, rawB * evGain)
+    val eR = max(1e-5f, sm[0] * lr + sm[1] * lg + sm[2] * lb)
+    val eG = max(1e-5f, sm[3] * lr + sm[4] * lg + sm[5] * lb)
+    val eB = max(1e-5f, sm[6] * lr + sm[7] * lg + sm[8] * lb)
+
+    val grainAmt = stock.grainScale * settings.grainIntensity
+    val densityOffset = settings.scanDensity * 0.24f
+    val contrastGain = settings.scanContrast
+    val warmthR = 1f + settings.scanWarmth * 0.16f
+    val warmthB = 1f - settings.scanWarmth * 0.16f
+    val tintG = 1f - settings.scanTint * 0.12f
+
+    return if (stock.isMonochrome) {
+      val (wR, wG, wB) = monochromeSpectralWeights(stock)
+      val panE = max(1e-5f, wR * eR + wG * eG + wB * eB)
+      val grain = simulateSilverCrystalNoise(x, y, 0, panE, grainAmt, stock.grainClumping, stock.shadowGrainSuppression)
+      val dev = developCharacteristicCurve(panE * (1f + grain), stock, 1f, 1f)
+      val toned = applyScannerGrade(dev, densityOffset, contrastGain, stock.baseFloor)
+      val (pR, pG, pB) = monochromePaperTone(stock)
+      Triple(
+        (toned * pR * warmthR).coerceIn(0f, 1.25f),
+        (toned * pG * tintG).coerceIn(0f, 1.25f),
+        (toned * pB * warmthB).coerceIn(0f, 1.25f),
       )
-      FilmStock.IMPOSSIBLE_640T -> Triple(
-        max(0f, r - shadowMask * 0.0020f + highMask * 0.018f),
-        max(0f, g + shadowMask * 0.0034f),
-        max(0f, b + shadowMask * 0.0075f),
-      )
-      FilmStock.KODAK_PORTRA_400 -> Triple(
-        // Rich blacks + subtle warm cream shadow floor + luminous golden-peach highlight roll-off
-        max(0f, r + shadowMask * 0.0026f + highMask * 0.028f),
-        max(0f, g + shadowMask * 0.0020f + highMask * 0.015f),
-        max(0f, b + shadowMask * 0.0012f - highMask * 0.018f),
-      )
-      FilmStock.KODAK_GOLD_200 -> Triple(
-        // Nostalgic honey-amber warmth with crisp RA-4 shadow depth
-        max(0f, r + shadowMask * 0.0022f + highMask * 0.038f),
-        max(0f, g + shadowMask * 0.0014f + highMask * 0.020f),
-        max(0f, b - shadowMask * 0.0008f - highMask * 0.030f),
-      )
-      FilmStock.FUJI_SUPERIA_400 -> Triple(
-        // Subtle cool emerald-mint shadow undertone + warm highlight lift
-        max(0f, r - shadowMask * 0.0014f + highMask * 0.016f),
-        max(0f, g + shadowMask * 0.0036f),
-        max(0f, b + shadowMask * 0.0024f - highMask * 0.010f),
-      )
-      FilmStock.FUJI_VELVIA_50 -> Triple(
-        // Deep E-6 slide D-max + subtle magenta-gold sunset highlight tint
-        max(0f, r + highMask * 0.026f - shadowMask * 0.0008f),
-        max(0f, g - highMask * 0.010f),
-        max(0f, b + shadowMask * 0.0014f + highMask * 0.014f),
-      )
-      FilmStock.KODAK_EKTACHROME_E100 -> Triple(
-        // Crisp cool-azure shadow depth + clean neutral slide whites
-        max(0f, r - shadowMask * 0.0010f),
-        max(0f, g + shadowMask * 0.0004f),
-        max(0f, b + shadowMask * 0.0028f + highMask * 0.010f),
-      )
-      else -> Triple(r, g, b)
+    } else {
+      val sharedClump = simulateSilverCrystalNoise(x, y, 17, (eR + eG + eB) * 0.333f, grainAmt * 0.55f, stock.grainClumping, stock.shadowGrainSuppression)
+      val gR = sharedClump + simulateSilverCrystalNoise(x, y, 1, eR, grainAmt * 0.62f, stock.grainClumping, stock.shadowGrainSuppression)
+      val gG = sharedClump + simulateSilverCrystalNoise(x, y, 2, eG, grainAmt * 0.52f, stock.grainClumping, stock.shadowGrainSuppression)
+      val gB = sharedClump + simulateSilverCrystalNoise(x, y, 3, eB, grainAmt * 0.72f, stock.grainClumping, stock.shadowGrainSuppression)
+
+      val (tR, tG, tB, gmR, gmG, gmB) = channelCurveOffsets(stock)
+      val hR = developCharacteristicCurve(eR * (1f + gR), stock, tR, gmR)
+      val hG = developCharacteristicCurve(eG * (1f + gG), stock, tG, gmG)
+      val hB = developCharacteristicCurve(eB * (1f + gB), stock, tB, gmB)
+
+      val (mR, mG, mB) = applyScannerColorMatrix(hR, hG, hB, stock)
+      val (satR, satG, satB) = applyChroma(mR, mG, mB, stock.saturationBoost)
+      val baseR = applyScannerGrade(satR, densityOffset, contrastGain, stock.baseFloor) * warmthR
+      val baseG = applyScannerGrade(satG, densityOffset, contrastGain, stock.baseFloor) * tintG
+      val baseB = applyScannerGrade(satB, densityOffset, contrastGain, stock.baseFloor) * warmthB
+      applyStockToneCharacter(baseR, baseG, baseB, stock)
     }
   }
 
@@ -841,7 +766,7 @@ object SilverHalidePhysicsEngine {
 
   private fun applyScannerGrade(v: Float, densityOffset: Float, contrast: Float, baseFloor: Float): Float {
     // Pivot scanner contrast in linear light around 18% middle gray so shadows stay deeply anchored!
-    val exposed = max(1e-5f, v * 2.0.pow((densityOffset * 3.5).toDouble()).toFloat())
+    val exposed = max(1e-5f, v * 2.0.pow(densityOffset * 3.5).toFloat())
     val contrasted = 0.18f * (exposed / 0.18f).pow(contrast)
     return max(baseFloor, contrasted)
   }

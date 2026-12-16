@@ -50,6 +50,10 @@ import java.util.concurrent.ConcurrentHashMap
 
 class DarkroomRepository(private val context: Context) {
 
+  init {
+    com.halidelab.app.model.FilmStockCatalog.initialize(context)
+  }
+
   private val json = Json {
     prettyPrint = true
     ignoreUnknownKeys = true

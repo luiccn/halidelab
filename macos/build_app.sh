@@ -26,6 +26,7 @@ swiftc -O -swift-version 5 \
   -o "$CONTENTS/MacOS/HalideLab"
 
 cp "$SCRIPT_DIR/Info.plist" "$CONTENTS/Info.plist"
+cp "$SCRIPT_DIR/../shared/film_stocks.json" "$CONTENTS/Resources/film_stocks.json"
 
 # Generate darkroom aperture AppIcon.icns directly (native macOS ic10 PNG-in-ICNS container)
 swift - "$CONTENTS/Resources/AppIcon.icns" <<'SWIFT_ICON'

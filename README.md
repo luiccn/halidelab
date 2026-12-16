@@ -52,3 +52,27 @@ Requires macOS 14+ with Xcode Command Line Tools (`swiftc`):
 ./macos/build_app.sh
 open macos/build/HalideLab.app
 ```
+
+---
+
+## Single Source of Truth & Cross-Platform Parity
+
+All 10 calibrated film stocks are defined once in [`shared/film_stocks.json`](./shared/film_stocks.json) and consumed directly by all three targets:
+
+- **Android (Kotlin):** Bundled directly into APK assets via Gradle `sourceSets.main.assets` and loaded by `FilmStockCatalog`.
+- **macOS (Swift):** Copied into `HalideLab.app/Contents/Resources/film_stocks.json` by `macos/build_app.sh` and loaded by `FilmStock`.
+- **Web Simulator (GitHub Pages):** Loaded dynamically from [`docs/film_stocks.json`](./docs/film_stocks.json).
+
+To guarantee the Kotlin and Swift physics engines never drift, [`shared/golden_parity.json`](./shared/golden_parity.json) stores deterministic linear-float and 8-bit sRGB outputs across all 10 film stocks and 8 exposure/color/slider test vectors (240 channels). Verify everything in one command:
+
+```bash
+./scripts/verify_sync.sh
+```
+
+To regenerate golden vectors after intentionally changing a film stock or curve formula:
+
+```bash
+cp shared/film_stocks.json docs/film_stocks.json
+./macos/run_parity_test.sh --generate
+./scripts/verify_sync.sh
+```

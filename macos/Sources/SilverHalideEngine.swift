@@ -287,24 +287,12 @@ enum SilverHalideEngine {
               mG = max(0, lm + (mG - lm) * stock.sat)
               mB = max(0, lm + (mB - lm) * stock.sat)
 
-              var bR = applyScannerGrade(mR, densityGain, contrastPow, stock.floor) * warmthR
-              var bG = applyScannerGrade(mG, densityGain, contrastPow, stock.floor) * tintG
-              var bB = applyScannerGrade(mB, densityGain, contrastPow, stock.floor) * warmthB
+              let bR = applyScannerGrade(mR, densityGain, contrastPow, stock.floor) * warmthR
+              let bG = applyScannerGrade(mG, densityGain, contrastPow, stock.floor) * tintG
+              let bB = applyScannerGrade(mB, densityGain, contrastPow, stock.floor) * warmthB
 
-              let outLuma = min(1.2, max(0, 0.2126*bR + 0.7152*bG + 0.0722*bB))
-              let smask = exp(-outLuma * 14.0)
-              let hmask = powf(min(1.0, max(0.0, outLuma - 0.35) / 0.65), 1.5)
-              switch stock.id {
-              case "LIMINAL_640T": bR -= smask*0.0015; bG += smask*0.0022; bB += smask*0.0052
-              case "IMPOSSIBLE_640T": bR += -smask*0.0020 + hmask*0.018; bG += smask*0.0034; bB += smask*0.0075
-              case "KODAK_PORTRA_400": bR += smask*0.0026 + hmask*0.028; bG += smask*0.0020 + hmask*0.015; bB += smask*0.0012 - hmask*0.018
-              case "KODAK_GOLD_200": bR += smask*0.0022 + hmask*0.038; bG += smask*0.0014 + hmask*0.020; bB += -smask*0.0008 - hmask*0.030
-              case "FUJI_SUPERIA_400": bR += -smask*0.0014 + hmask*0.016; bG += smask*0.0036; bB += smask*0.0024 - hmask*0.010
-              case "FUJI_VELVIA_50": bR += hmask*0.026 - smask*0.0008; bG -= hmask*0.010; bB += smask*0.0014 + hmask*0.014
-              case "KODAK_EKTACHROME_E100": bR -= smask*0.0010; bG += smask*0.0004; bB += smask*0.0028 + hmask*0.010
-              default: break
-              }
-              dR = max(0, bR); dG = max(0, bG); dB = max(0, bB)
+              let (fR, fG, fB) = applyStockToneCharacter(bR, bG, bB, stock)
+              dR = fR; dG = fG; dB = fB
             }
 
             scanDst[idx]     = dR
@@ -415,9 +403,10 @@ enum SilverHalideEngine {
           mR = max(0, lm + (mR - lm) * stock.sat)
           mG = max(0, lm + (mG - lm) * stock.sat)
           mB = max(0, lm + (mB - lm) * stock.sat)
-          oR = applyScannerGrade(mR, densityGain, contrastPow, stock.floor) * warmthR
-          oG = applyScannerGrade(mG, densityGain, contrastPow, stock.floor) * tintG
-          oB = applyScannerGrade(mB, densityGain, contrastPow, stock.floor) * warmthB
+          let bR = applyScannerGrade(mR, densityGain, contrastPow, stock.floor) * warmthR
+          let bG = applyScannerGrade(mG, densityGain, contrastPow, stock.floor) * tintG
+          let bB = applyScannerGrade(mB, densityGain, contrastPow, stock.floor) * warmthB
+          (oR, oG, oB) = applyStockToneCharacter(bR, bG, bB, stock)
         }
 
         switch channel {
@@ -460,6 +449,83 @@ enum SilverHalideEngine {
   }
 
   // MARK: - Core Math Helpers
+
+  @inline(__always)
+  static func applyStockToneCharacter(_ r: Float, _ g: Float, _ b: Float, _ stock: FilmStock) -> (Float, Float, Float) {
+    let outLuma = min(1.2, max(0, 0.2126 * r + 0.7152 * g + 0.0722 * b))
+    let smask = exp(-outLuma * 14.0)
+    let hmask = powf(min(1.0, max(0.0, outLuma - 0.35) / 0.65), 1.5)
+    let st = stock.shadowTintRgb
+    let ht = stock.highlightTintRgb
+    return (
+      max(0, r + smask * st[0] + hmask * ht[0]),
+      max(0, g + smask * st[1] + hmask * ht[1]),
+      max(0, b + smask * st[2] + hmask * ht[2])
+    )
+  }
+
+  /// Pure deterministic single-pixel pipeline exposed for cross-platform Kotlin/Swift golden parity tests.
+  static func developSinglePixelForParity(
+    x: Int,
+    y: Int,
+    rawR: Float,
+    rawG: Float,
+    rawB: Float,
+    recipe: DevelopRecipe
+  ) -> (Float, Float, Float) {
+    let stock = recipe.stock
+    let evGain = powf(2.0, recipe.exposureEv)
+    let sm = stock.spec
+    let lr = max(0, rawR * evGain)
+    let lg = max(0, rawG * evGain)
+    let lb = max(0, rawB * evGain)
+    let eR = max(1e-5, sm[0] * lr + sm[1] * lg + sm[2] * lb)
+    let eG = max(1e-5, sm[3] * lr + sm[4] * lg + sm[5] * lb)
+    let eB = max(1e-5, sm[6] * lr + sm[7] * lg + sm[8] * lb)
+
+    let grainAmt = stock.grain * recipe.grainIntensity
+    let densityGain = powf(2.0, recipe.scanDensity * 0.84)
+    let contrastPow = recipe.scanContrast
+    let warmthR = 1.0 + recipe.scanWarmth * 0.16
+    let warmthB = 1.0 - recipe.scanWarmth * 0.16
+    let tintG = 1.0 - recipe.scanTint * 0.12
+
+    if stock.isMono {
+      let panE = max(1e-5, stock.pan[0] * eR + stock.pan[1] * eG + stock.pan[2] * eB)
+      let gr = simCrystalNoise(x, y, 0, panE, grainAmt, stock.clump, stock.shadowGrainSuppression)
+      let dev = developCurve(panE * (1.0 + gr), stock, 1.0, 1.0)
+      let toned = applyScannerGrade(dev, densityGain, contrastPow, stock.floor)
+      return (
+        min(1.25, max(0, toned * stock.paper[0] * warmthR)),
+        min(1.25, max(0, toned * stock.paper[1] * tintG)),
+        min(1.25, max(0, toned * stock.paper[2] * warmthB))
+      )
+    } else {
+      let sh = simCrystalNoise(x, y, 17, (eR + eG + eB) * 0.333, grainAmt * 0.55, stock.clump, stock.shadowGrainSuppression)
+      let gR = sh + simCrystalNoise(x, y, 1, eR, grainAmt * 0.62, stock.clump, stock.shadowGrainSuppression)
+      let gG = sh + simCrystalNoise(x, y, 2, eG, grainAmt * 0.52, stock.clump, stock.shadowGrainSuppression)
+      let gB = sh + simCrystalNoise(x, y, 3, eB, grainAmt * 0.72, stock.clump, stock.shadowGrainSuppression)
+
+      let hR = developCurve(eR * (1.0 + gR), stock, stock.toeCh[0], stock.gamCh[0])
+      let hG = developCurve(eG * (1.0 + gG), stock, stock.toeCh[1], stock.gamCh[1])
+      let hB = developCurve(eB * (1.0 + gB), stock, stock.toeCh[2], stock.gamCh[2])
+
+      let sc = stock.scan
+      var mR = max(0, sc[0] * hR + sc[1] * hG + sc[2] * hB)
+      var mG = max(0, sc[3] * hR + sc[4] * hG + sc[5] * hB)
+      var mB = max(0, sc[6] * hR + sc[7] * hG + sc[8] * hB)
+
+      let lm = 0.2126 * mR + 0.7152 * mG + 0.0722 * mB
+      mR = max(0, lm + (mR - lm) * stock.sat)
+      mG = max(0, lm + (mG - lm) * stock.sat)
+      mB = max(0, lm + (mB - lm) * stock.sat)
+
+      let bR = applyScannerGrade(mR, densityGain, contrastPow, stock.floor) * warmthR
+      let bG = applyScannerGrade(mG, densityGain, contrastPow, stock.floor) * tintG
+      let bB = applyScannerGrade(mB, densityGain, contrastPow, stock.floor) * warmthB
+      return applyStockToneCharacter(bR, bG, bB, stock)
+    }
+  }
 
   @inline(__always)
   static func developCurve(_ exposure: Float, _ stock: FilmStock, _ toeMult: Float, _ gamMult: Float) -> Float {

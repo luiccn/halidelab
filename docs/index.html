@@ -679,118 +679,84 @@
 
   <script>
     // =========================================================================
-    // EXACT PORT OF HalideLab's FilmModels.kt & SilverHalidePhysicsEngine.kt
+    // SINGLE SOURCE OF TRUTH: Loaded from ./film_stocks.json (synced from shared/film_stocks.json)
     // =========================================================================
-    const STOCKS = [
-      {
-        id: 'LIMINAL_640T', name: 'Liminal 640T', short: '640T', family: 'Cinema', iso: 640,
-        balance: '3200K TUNGSTEN · NO REMJET', color: '#E87A45', mono: false,
-        desc: 'Tungsten-balanced cinema color negative without remjet backing. Iconic crimson halation around specular highlights with cool teal shadows.',
-        halThresh: 0.72, halInt: 1.05, grain: 1.00, clump: 0.42, toe: 0.24, shoulder: 0.85, gamma: 1.06, sat: 1.06, adj: 0.24, floor: 0.018,
-        spec: [0.92, 0.08, 0.01,  0.03, 0.96, 0.05,  0.00, 0.06, 1.14],
-        scan: [1.12, -0.07, -0.03, -0.04, 1.06, -0.01, -0.03, 0.05, 0.97],
-        toeCh: [0.92, 1.00, 1.12], gamCh: [1.03, 1.00, 0.96],
-        sig: 'Crimson halation + teal shadows'
-      },
-      {
-        id: 'IMPOSSIBLE_640T', name: 'Impossible 640T', short: 'IMP 640T', family: 'Cinema', iso: 640,
-        balance: '3200K PUSHED +1.5 · HIGH HALATION', color: '#E0485A', mono: false,
-        desc: 'Pushed experimental tungsten cinema stock with heightened crimson-amber halation, deeper shadows, electric cyan highlights, and expressive grain.',
-        halThresh: 0.58, halInt: 1.48, grain: 1.32, clump: 0.58, toe: 0.32, shoulder: 0.78, gamma: 1.18, sat: 1.18, adj: 0.28, floor: 0.015,
-        spec: [0.95, 0.06, -0.02, 0.02, 0.94, 0.08, -0.01, 0.08, 1.24],
-        scan: [1.20, -0.11, -0.04, -0.06, 1.08, 0.02, -0.05, 0.08, 1.02],
-        toeCh: [0.88, 1.00, 1.16], gamCh: [1.06, 1.00, 0.94],
-        sig: 'Heavy halation + cyberpunk cyan/amber'
-      },
-      {
-        id: 'KODAK_PORTRA_400', name: 'Kodak Portra 400', short: 'PORTRA 400', family: 'Color Neg', iso: 400,
-        balance: '5500K DAYLIGHT · FINE T-GRAIN', color: '#E6B67A', mono: false,
-        desc: 'Legendary portrait negative with ultra-fine tabular grain, enormous highlight latitude, luminous golden-peach skin tones, and airy pastel greens.',
-        halThresh: 1.35, halInt: 0.14, grain: 0.68, clump: 0.24, toe: 0.16, shoulder: 1.18, gamma: 0.90, sat: 0.92, adj: 0.16, floor: 0.024,
-        spec: [1.04, 0.05, -0.02, 0.02, 0.97, 0.03, -0.01, 0.04, 0.94],
-        scan: [1.05, 0.02, -0.02, 0.01, 0.99, 0.01, -0.01, 0.04, 0.95],
-        toeCh: [0.96, 1.00, 1.06], gamCh: [0.98, 1.00, 0.96],
-        sig: 'Pastel latitude + peach-gold skin'
-      },
-      {
-        id: 'KODAK_GOLD_200', name: 'Kodak Gold 200', short: 'GOLD 200', family: 'Color Neg', iso: 200,
-        balance: '5500K DAYLIGHT · WARM NOSTALGIA', color: '#F2C14E', mono: false,
-        desc: 'Beloved sunlit consumer negative with rich honey-amber midtones, saturated warm reds and yellows, golden highlights, and charming medium grain.',
-        halThresh: 1.25, halInt: 0.18, grain: 0.88, clump: 0.38, toe: 0.22, shoulder: 0.96, gamma: 1.04, sat: 1.14, adj: 0.22, floor: 0.020,
-        spec: [1.08, 0.07, -0.04, 0.04, 0.98, -0.01, -0.03, 0.03, 0.90],
-        scan: [1.12, 0.02, -0.05, 0.02, 1.03, -0.03, -0.04, 0.02, 0.94],
-        toeCh: [0.90, 0.98, 1.14], gamCh: [1.04, 1.01, 0.93],
-        sig: 'Warm honey-amber + sunlit reds'
-      },
-      {
-        id: 'FUJI_SUPERIA_400', name: 'Fuji Superia 400', short: 'SUPERIA', family: 'Color Neg', iso: 400,
-        balance: '5500K DAYLIGHT · 4TH COLOR LAYER', color: '#4BB583', mono: false,
-        desc: 'Cult street negative featuring Fujifilm’s 4th cyan-green layer—lush emerald foliage, cool mint-magenta shadows, punchy reds, and lively grain.',
-        halThresh: 1.30, halInt: 0.16, grain: 0.94, clump: 0.40, toe: 0.26, shoulder: 0.92, gamma: 1.08, sat: 1.12, adj: 0.26, floor: 0.017,
-        spec: [1.02, -0.02, 0.03, -0.02, 1.07, 0.04, 0.01, 0.04, 1.02],
-        scan: [1.08, -0.04, 0.02, -0.03, 1.09, -0.01, 0.01, 0.03, 1.01],
-        toeCh: [1.06, 0.92, 1.04], gamCh: [1.01, 1.04, 0.98],
-        sig: 'Emerald foliage + mint-cool shadows'
-      },
-      {
-        id: 'FUJI_VELVIA_50', name: 'Fujichrome Velvia 50', short: 'VELVIA 50', family: 'Slide E-6', iso: 50,
-        balance: '5500K E-6 SLIDE · HYPER CHROMA', color: '#D9539B', mono: false,
-        desc: 'Iconic landscape reversal film with razor-fine ISO 50 grain, dramatic E-6 contrast, deep velvety blacks, jewel emeralds, and rich magenta sunsets.',
-        halThresh: 1.50, halInt: 0.10, grain: 0.46, clump: 0.16, toe: 0.44, shoulder: 0.72, gamma: 1.32, sat: 1.44, adj: 0.36, floor: 0.006,
-        spec: [1.14, -0.08, 0.05, -0.06, 1.13, -0.02, 0.04, -0.05, 1.10],
-        scan: [1.24, -0.14, 0.03, -0.09, 1.20, -0.06, 0.02, -0.08, 1.16],
-        toeCh: [0.98, 0.96, 1.04], gamCh: [1.05, 1.04, 1.02],
-        sig: 'Hyper-chroma + steep E-6 S-curve'
-      },
-      {
-        id: 'KODAK_EKTACHROME_E100', name: 'Ektachrome E100', short: 'E100', family: 'Slide E-6', iso: 100,
-        balance: '5500K E-6 SLIDE · CRISP NEUTRAL', color: '#5FA8E6', mono: false,
-        desc: 'Modern daylight transparency film with virtually grainless micro-detail, cool azure skies, clean neutral whites, and crisp cinematic slide contrast.',
-        halThresh: 1.50, halInt: 0.10, grain: 0.54, clump: 0.18, toe: 0.36, shoulder: 0.80, gamma: 1.22, sat: 1.20, adj: 0.32, floor: 0.009,
-        spec: [1.04, -0.02, 0.00, -0.01, 1.02, 0.01, 0.00, 0.02, 1.08],
-        scan: [1.10, -0.05, -0.01, -0.02, 1.06, -0.02, -0.02, 0.02, 1.09],
-        toeCh: [1.02, 1.00, 0.96], gamCh: [1.01, 1.00, 1.04],
-        sig: 'Crisp azure blues + clean slide whites'
-      },
-      {
-        id: 'KODAK_TRIX_400', name: 'Kodak Tri-X 400', short: 'TRI-X 400', family: 'B&W', iso: 400,
-        balance: 'PANCHROMATIC · CLASSIC CUBIC GRAIN', color: '#E3DAC9', mono: true,
-        desc: 'The photojournalism legend. Gritty cubic silver halide grain, punchy dramatic S-curve blacks, luminous silver highlights, and fierce edge acutance.',
-        halThresh: 1.15, halInt: 0.22, grain: 1.36, clump: 0.64, toe: 0.36, shoulder: 0.82, gamma: 1.26, sat: 0, adj: 0.56, floor: 0.011,
-        pan: [0.38, 0.51, 0.11], paper: [1.018, 1.000, 0.962],
-        sig: 'Gritty cubic grain + warm fiber tone'
-      },
-      {
-        id: 'ILFORD_HP5_400', name: 'Ilford HP5 Plus', short: 'HP5+ 400', family: 'B&W', iso: 400,
-        balance: 'PANCHROMATIC · WIDE LATITUDE', color: '#AEBAC6', mono: true,
-        desc: 'Classic British documentary silver film with generous shadow and highlight latitude, creamy neutral midtones, and timeless organic grain.',
-        halThresh: 1.25, halInt: 0.16, grain: 1.06, clump: 0.44, toe: 0.18, shoulder: 1.06, gamma: 0.98, sat: 0, adj: 0.34, floor: 0.022,
-        pan: [0.31, 0.56, 0.13], paper: [1.006, 1.000, 0.990],
-        sig: 'Wide documentary latitude + neutral silver'
-      },
-      {
-        id: 'TECHNOIR_BW', name: 'Technoir BW', short: 'NOIR 800', family: 'B&W', iso: 800,
-        balance: 'ISO 800 CINEMA · SELENIUM SILVER', color: '#8FA7BD', mono: true,
-        desc: 'High-speed panchromatic cinema monochrome with tabular silver halide crystals, deep obsidian noir shadows, and selenium-cooled silver highlights.',
-        halThresh: 0.80, halInt: 0.42, grain: 1.24, clump: 0.52, toe: 0.28, shoulder: 0.88, gamma: 1.15, sat: 0, adj: 0.48, floor: 0.016,
-        pan: [0.28, 0.56, 0.16], paper: [0.968, 0.994, 1.038],
-        sig: 'Noir contrast + selenium-cool silver'
-      }
-    ];
+    const FAMILY_LABELS = {
+      CINEMA: 'Cinema',
+      COLOR_NEGATIVE: 'Color Neg',
+      SLIDE_E6: 'Slide E-6',
+      BLACK_AND_WHITE: 'B&W',
+    };
 
-    const byId = Object.fromEntries(STOCKS.map(s => [s.id, s]));
+    function mapCatalogStock(s) {
+      return {
+        id: s.id,
+        name: s.displayName,
+        short: s.shortCode,
+        family: FAMILY_LABELS[s.category] || s.category,
+        process: s.process,
+        iso: s.isoRating,
+        balance: s.balanceLabel,
+        color: s.accentHex,
+        mono: s.isMonochrome,
+        desc: s.description,
+        halThresh: s.halationThreshold,
+        halInt: s.halationIntensity,
+        grain: s.grainScale,
+        clump: s.grainClumping,
+        shadowSup: s.shadowGrainSuppression || 0,
+        negGamma: s.negGamma,
+        paperGamma: s.paperGamma,
+        gamma: s.process === 'E6_SLIDE' ? s.negGamma : +(s.negGamma * s.paperGamma).toFixed(2),
+        toe: s.toeStrength,
+        shoulder: s.shoulderStrength,
+        sat: s.saturationBoost,
+        adj: s.adjacencyStrength,
+        floor: s.baseFloor,
+        spec: s.spectralMatrix,
+        scan: s.scannerMatrix,
+        toeCh: s.channelToe,
+        gamCh: s.channelGamma,
+        pan: s.monochromeWeights,
+        paper: s.monochromePaperTone,
+        shadowTintRgb: s.shadowTintRgb || [0, 0, 0],
+        highlightTintRgb: s.highlightTintRgb || [0, 0, 0],
+        sig: s.datasheetRef,
+      };
+    }
+
+    let STOCKS = [];
+    let byId = {};
 
     function cssVar(name) {
       return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || '#888';
     }
 
-    function hdCurve(exposure, toe, shoulder, gamma) {
+    // Exact match to Android SilverHalidePhysicsEngine.kt & macOS SilverHalideEngine.swift
+    function developCurve(exposure, stock, toeMult, gamMult) {
       const e = Math.max(1e-5, exposure);
-      const logE = Math.log10(e + 0.008);
-      const x = (logE + 0.62) * gamma * 2.15;
-      const sig = 1 / (1 + Math.exp(-x));
-      const shaped = Math.pow(sig, 1 + toe * 0.45);
-      return Math.min(1.25, Math.max(0, shaped * (0.98 + shoulder * 0.06)));
+      const u = Math.log10(e + 0.0018) + 0.7447;
+      const toe = stock.toe * toeMult;
+      const shoulderSpread = u > 0 ? (0.72 + stock.shoulder * 0.34) : 1.0;
+
+      if (stock.process === 'E6_SLIDE') {
+        const slope = stock.negGamma * gamMult * 1.12;
+        const centered = (u / shoulderSpread) * slope;
+        if (centered >= 0) {
+          return Math.min(1.15, Math.max(0.0, 0.18 + 0.85 * (1.0 - Math.exp(-centered * 1.28))));
+        } else {
+          return Math.min(1.15, Math.max(0.0, 0.18 * Math.exp(centered * (1.42 + toe * 0.72))));
+        }
+      } else {
+        const negLog = 2.35 * stock.negGamma * gamMult * (u / shoulderSpread);
+        const negDensity = 1.0 / (1.0 + Math.exp(-negLog));
+        const paperCentered = (negDensity - 0.50) * stock.paperGamma * 2.15;
+        if (paperCentered >= 0) {
+          return Math.min(1.15, Math.max(0.0, 0.18 + 0.84 * (1.0 - Math.exp(-paperCentered * 1.16))));
+        } else {
+          return Math.min(1.15, Math.max(0.0, 0.18 * Math.exp(paperCentered * (1.85 + toe * 1.25))));
+        }
+      }
     }
 
     function linToSrgbByte(v) {
@@ -810,12 +776,13 @@
       return (hashFloat(x, y, seed) + hashFloat(x + 19, y - 7, seed + 101) + hashFloat(x - 13, y + 23, seed + 211) - 1.5) * 2.0;
     }
 
-    function simCrystalNoise(x, y, seed, expVal, grainAmt, clump) {
+    function simCrystalNoise(x, y, seed, expVal, grainAmt, clump, shadowSup = 0) {
       if (grainAmt <= 0.001) return 0;
       const pF = 1 - Math.exp(-expVal * 9.5);
       const pM = 1 - Math.exp(-expVal * 2.8);
       const pS = 1 - Math.exp(-expVal * 0.75);
-      const eF = Math.sqrt(Math.max(0, pF * (1 - pF * 0.72)));
+      const dlt = 1 - shadowSup * Math.exp(-expVal * 12.0);
+      const eF = Math.sqrt(Math.max(0, pF * (1 - pF * 0.72))) * dlt;
       const eM = Math.sqrt(Math.max(0, pM * (1 - pM * 0.62)));
       const eS = Math.sqrt(Math.max(0, pS * (1 - pS * 0.45)));
       const nFine = gaussianHash(x, y, seed);
@@ -1080,18 +1047,18 @@
 
           if (stock.mono) {
             const panE = Math.max(1e-5, stock.pan[0]*eR + stock.pan[1]*eG + stock.pan[2]*eB);
-            const gr = simCrystalNoise(x, y, 0, panE, grainAmt, stock.clump);
-            const dev = Math.max(stock.floor, hdCurve(panE * (1 + gr), stock.toe, stock.shoulder, stock.gamma));
-            dR = dev * stock.paper[0]; dG = dev * stock.paper[1]; dB = dev * stock.paper[2];
+            const gr = simCrystalNoise(x, y, 0, panE, grainAmt, stock.clump, stock.shadowSup);
+            const dev = Math.max(stock.floor, developCurve(panE * (1 + gr), stock, 1.0, 1.0));
+            dR = Math.min(1.25, dev * stock.paper[0]); dG = Math.min(1.25, dev * stock.paper[1]); dB = Math.min(1.25, dev * stock.paper[2]);
           } else {
-            const sh = simCrystalNoise(x, y, 17, (eR + eG + eB) / 3, grainAmt * 0.55, stock.clump);
-            const gR = sh + simCrystalNoise(x, y, 1, eR, grainAmt * 0.62, stock.clump);
-            const gG = sh + simCrystalNoise(x, y, 2, eG, grainAmt * 0.52, stock.clump);
-            const gB = sh + simCrystalNoise(x, y, 3, eB, grainAmt * 0.72, stock.clump);
+            const sh = simCrystalNoise(x, y, 17, (eR + eG + eB) * 0.333, grainAmt * 0.55, stock.clump, stock.shadowSup);
+            const gR = sh + simCrystalNoise(x, y, 1, eR, grainAmt * 0.62, stock.clump, stock.shadowSup);
+            const gG = sh + simCrystalNoise(x, y, 2, eG, grainAmt * 0.52, stock.clump, stock.shadowSup);
+            const gB = sh + simCrystalNoise(x, y, 3, eB, grainAmt * 0.72, stock.clump, stock.shadowSup);
 
-            const hR = hdCurve(eR * (1 + gR), stock.toe * stock.toeCh[0], stock.shoulder, stock.gamma * stock.gamCh[0]);
-            const hG = hdCurve(eG * (1 + gG), stock.toe * stock.toeCh[1], stock.shoulder, stock.gamma * stock.gamCh[1]);
-            const hB = hdCurve(eB * (1 + gB), stock.toe * stock.toeCh[2], stock.shoulder, stock.gamma * stock.gamCh[2]);
+            const hR = developCurve(eR * (1 + gR), stock, stock.toeCh[0], stock.gamCh[0]);
+            const hG = developCurve(eG * (1 + gG), stock, stock.toeCh[1], stock.gamCh[1]);
+            const hB = developCurve(eB * (1 + gB), stock, stock.toeCh[2], stock.gamCh[2]);
 
             const sc = stock.scan;
             let mR = Math.max(0, sc[0]*hR + sc[1]*hG + sc[2]*hB);
@@ -1103,16 +1070,13 @@
             mG = Math.max(stock.floor, lm + (mG - lm) * stock.sat);
             mB = Math.max(stock.floor, lm + (mB - lm) * stock.sat);
 
-            const smask = Math.pow(1 - Math.min(1, lm * 1.15), 2.2);
-            const hmask = Math.pow(Math.min(1, Math.max(0, lm - 0.42) / 0.58), 1.6);
-            if (stock.id === 'LIMINAL_640T') { mR -= smask*0.008; mG += smask*0.011; mB += smask*0.023; }
-            else if (stock.id === 'IMPOSSIBLE_640T') { mR += -smask*0.014 + hmask*0.015; mG += smask*0.019; mB += smask*0.040; }
-            else if (stock.id === 'KODAK_PORTRA_400') { mR += smask*0.014 + hmask*0.022; mG += smask*0.012 + hmask*0.012; mB += smask*0.009 - hmask*0.014; }
-            else if (stock.id === 'KODAK_GOLD_200') { mR += smask*0.010 + hmask*0.032; mG += smask*0.006 + hmask*0.016; mB -= smask*0.004 + hmask*0.026; }
-            else if (stock.id === 'FUJI_SUPERIA_400') { mR += -smask*0.008 + hmask*0.014; mG += smask*0.018; mB += smask*0.012 - hmask*0.008; }
-            else if (stock.id === 'FUJI_VELVIA_50') { mR += hmask*0.024 - smask*0.006; mG -= hmask*0.008; mB += smask*0.008 + hmask*0.012; }
-            else if (stock.id === 'KODAK_EKTACHROME_E100') { mR -= smask*0.006; mG += smask*0.002; mB += smask*0.014 + hmask*0.008; }
-            dR = Math.max(0, mR); dG = Math.max(0, mG); dB = Math.max(0, mB);
+            const outLuma = Math.min(1.2, Math.max(0, 0.2126*mR + 0.7152*mG + 0.0722*mB));
+            const smask = Math.exp(-outLuma * 14.0);
+            const hmask = Math.pow(Math.min(1.0, Math.max(0.0, outLuma - 0.35) / 0.65), 1.5);
+            const st = stock.shadowTintRgb, ht = stock.highlightTintRgb;
+            dR = Math.max(0, mR + smask * st[0] + hmask * ht[0]);
+            dG = Math.max(0, mG + smask * st[1] + hmask * ht[1]);
+            dB = Math.max(0, mB + smask * st[2] + hmask * ht[2]);
           }
 
           data[pIdx]     = linToSrgbByte(dR);
@@ -1300,7 +1264,7 @@
           for (let i = 0; i <= 160; i++) {
             const logE = -2.2 + (i / 160) * 3.2;
             const E = Math.pow(10, logE);
-            const D = Math.min(1.12, Math.max(stock.floor, hdCurve(E, stock.toe * ch.toeM, stock.shoulder, stock.gamma * ch.gamM)));
+            const D = Math.min(1.12, Math.max(stock.floor, developCurve(E, stock, ch.toeM, ch.gamM)));
             const px = pad.l + (i / 160) * pw;
             const py = h - pad.b - (D / 1.15) * ph;
             if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
@@ -1421,13 +1385,13 @@
 
           let oR, oG, oB;
           if (stock.mono) {
-            const dev = Math.max(stock.floor, hdCurve(E * (1 + cR * 1.15), stock.toe, stock.shoulder, stock.gamma));
+            const dev = Math.max(stock.floor, developCurve(E * (1 + cR * 1.15), stock, 1.0, 1.0));
             sumD += dev;
             oR = dev * stock.paper[0]; oG = dev * stock.paper[1]; oB = dev * stock.paper[2];
           } else {
-            const hR = hdCurve(E * 1.05 * (1 + cR), stock.toe * stock.toeCh[0], stock.shoulder, stock.gamma * stock.gamCh[0]);
-            const hG = hdCurve(E * 0.96 * (1 + cG), stock.toe * stock.toeCh[1], stock.shoulder, stock.gamma * stock.gamCh[1]);
-            const hB = hdCurve(E * 0.88 * (1 + cB), stock.toe * stock.toeCh[2], stock.shoulder, stock.gamma * stock.gamCh[2]);
+            const hR = developCurve(E * 1.05 * (1 + cR), stock, stock.toeCh[0], stock.gamCh[0]);
+            const hG = developCurve(E * 0.96 * (1 + cG), stock, stock.toeCh[1], stock.gamCh[1]);
+            const hB = developCurve(E * 0.88 * (1 + cB), stock, stock.toeCh[2], stock.gamCh[2]);
             sumD += (hR + hG + hB) / 3;
             oR = hR; oG = hG; oB = hB;
           }
@@ -1749,8 +1713,15 @@
       drawAll();
     });
     window.addEventListener('themechange', drawAll);
-    initUi();
-    initShowcase();
+    async function bootPage() {
+      const res = await fetch('./film_stocks.json');
+      const catalog = await res.json();
+      STOCKS = catalog.stocks.map(mapCatalogStock);
+      byId = Object.fromEntries(STOCKS.map(s => [s.id, s]));
+      initUi();
+      initShowcase();
+    }
+    bootPage();
   </script>
 </body>
 </html>
