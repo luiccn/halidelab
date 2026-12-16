@@ -30,6 +30,7 @@ Starts from linear 12/14-bit RAW negatives (`DNG`) and simulates the optical and
 
 ## Building
 
+### Android App
 Requires **JDK 17** and **Android SDK Platform 36** (`minSdk = 29`).
 
 ```bash
@@ -40,4 +41,14 @@ Install onto a connected Android device via ADB:
 
 ```bash
 adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+### macOS Native App (Fujifilm `.RAF` / `.DNG` Darkroom)
+Native SwiftUI + CoreImage (`CIRAWFilter`) desktop app in [`macos/`](./macos) supporting drag-and-drop Fujifilm X-Trans `.RAF`, `.DNG`, `.ARW`, `.CR3`, and `.NEF` files with live Split-Wipe comparison, Grain Microscope, full-resolution JPEG / 32-bit float TIFF export, and batch processing.
+
+Requires macOS 14+ with Xcode Command Line Tools (`swiftc`):
+
+```bash
+./macos/build_app.sh
+open macos/build/HalideLab.app
 ```
