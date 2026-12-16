@@ -22,8 +22,10 @@ class Tiff32WriterAndLinearImageTest {
       assertTrue("Category $cat should have stocks", FilmStock.entries.any { it.category == cat })
     }
     FilmStock.entries.forEach { stock ->
-      assertTrue(stock.baseGamma > 0.5f)
+      assertTrue(stock.negGamma > 0.4f)
+      assertTrue(stock.paperGamma >= 1.0f)
       assertTrue(stock.grainScale > 0.2f)
+      assertTrue(stock.baseFloor in 0.001f..0.01f)
     }
   }
 

@@ -304,8 +304,8 @@ object SilverHalidePhysicsEngine {
               if (stock.isMonochrome) {
                 val (wR, wG, wB) = monochromeSpectralWeights(stock)
                 val panE = max(1e-5f, (wR * eR + wG * eG + wB * eB) * adjacencyBoost)
-                val grain = simulateSilverCrystalNoise(x, y, 0, panE, grainAmt, stock.grainClumping)
-                val developed = hdCurve(panE * (1f + grain), stock.toeStrength, stock.shoulderStrength, stock.baseGamma)
+                val grain = simulateSilverCrystalNoise(x, y, 0, panE, grainAmt, stock.grainClumping, stock.shadowGrainSuppression)
+                val developed = developCharacteristicCurve(panE * (1f + grain), stock, 1f, 1f)
                 val toned = applyScannerGrade(developed, densityOffset, contrastGain, stock.baseFloor)
                 val (pR, pG, pB) = monochromePaperTone(stock)
                 dR = (toned * pR * warmthR).coerceIn(0f, 1.25f)
@@ -317,16 +317,16 @@ object SilverHalidePhysicsEngine {
                 val adjB = max(1e-5f, eB * adjacencyBoost)
 
                 // Shared spatial luminance clumping + independent per-layer CMY dye clouds
-                val sharedClump = simulateSilverCrystalNoise(x, y, 17, (adjR + adjG + adjB) * 0.333f, grainAmt * 0.55f, stock.grainClumping)
-                val gR = sharedClump + simulateSilverCrystalNoise(x, y, 1, adjR, grainAmt * 0.62f, stock.grainClumping)
-                val gG = sharedClump + simulateSilverCrystalNoise(x, y, 2, adjG, grainAmt * 0.52f, stock.grainClumping)
-                val gB = sharedClump + simulateSilverCrystalNoise(x, y, 3, adjB, grainAmt * 0.72f, stock.grainClumping)
+                val sharedClump = simulateSilverCrystalNoise(x, y, 17, (adjR + adjG + adjB) * 0.333f, grainAmt * 0.55f, stock.grainClumping, stock.shadowGrainSuppression)
+                val gR = sharedClump + simulateSilverCrystalNoise(x, y, 1, adjR, grainAmt * 0.62f, stock.grainClumping, stock.shadowGrainSuppression)
+                val gG = sharedClump + simulateSilverCrystalNoise(x, y, 2, adjG, grainAmt * 0.52f, stock.grainClumping, stock.shadowGrainSuppression)
+                val gB = sharedClump + simulateSilverCrystalNoise(x, y, 3, adjB, grainAmt * 0.72f, stock.grainClumping, stock.shadowGrainSuppression)
 
-                // Per-stock per-layer H&D gamma & toe curves create authentic film color crossover
+                // Per-stock per-layer Negative H&D -> RA-4 Print / E-6 Slide sensitometry
                 val (tR, tG, tB, gmR, gmG, gmB) = channelCurveOffsets(stock)
-                val hR = hdCurve(adjR * (1f + gR), stock.toeStrength * tR, stock.shoulderStrength, stock.baseGamma * gmR)
-                val hG = hdCurve(adjG * (1f + gG), stock.toeStrength * tG, stock.shoulderStrength, stock.baseGamma * gmG)
-                val hB = hdCurve(adjB * (1f + gB), stock.toeStrength * tB, stock.shoulderStrength, stock.baseGamma * gmB)
+                val hR = developCharacteristicCurve(adjR * (1f + gR), stock, tR, gmR)
+                val hG = developCharacteristicCurve(adjG * (1f + gG), stock, tG, gmG)
+                val hB = developCharacteristicCurve(adjB * (1f + gB), stock, tB, gmB)
 
                 // Subtractive CMY dye coupling & virtual scanner color inversion matrix
                 val (mR, mG, mB) = applyScannerColorMatrix(hR, hG, hB, stock)
@@ -334,12 +334,12 @@ object SilverHalidePhysicsEngine {
                 // Chromogenic dye saturation (e.g. Velvia 50 hyper-chroma vs Portra 400 pastel elegance)
                 val (satR, satG, satB) = applyChroma(mR, mG, mB, stock.saturationBoost)
 
-                // Scanner density, contrast, warmth, tint & stock-specific film-base floor
+                // Scanner density, contrast, warmth, tint & calibrated linear film-base floor
                 val baseR = applyScannerGrade(satR, densityOffset, contrastGain, stock.baseFloor) * warmthR
                 val baseG = applyScannerGrade(satG, densityOffset, contrastGain, stock.baseFloor) * tintG
                 val baseB = applyScannerGrade(satB, densityOffset, contrastGain, stock.baseFloor) * warmthB
 
-                // Authentic stock-specific shadow & highlight color character
+                // Authentic linear-calibrated shadow & highlight color character
                 val (outR, outG, outB) = applyStockToneCharacter(baseR, baseG, baseB, stock)
                 dR = outR
                 dG = outG
@@ -519,7 +519,7 @@ object SilverHalidePhysicsEngine {
           val (wR, wG, wB) = monochromeSpectralWeights(stock)
           val panE = max(1e-5f, wR * eR + wG * eG + wB * eB)
           val cMono = microCrystalField(filmX, filmY, 7, panE, grainAmt * 1.15f, stock.grainClumping, filmGrainFreq)
-          val d = hdCurve(panE * (1f + cMono), stock.toeStrength, stock.shoulderStrength, stock.baseGamma)
+          val d = developCharacteristicCurve(panE * (1f + cMono), stock, 1f, 1f)
           sumDensity += d
           val t = applyScannerGrade(d, densityOffset, contrastGain, stock.baseFloor)
           val (pR, pG, pB) = monochromePaperTone(stock)
@@ -528,9 +528,9 @@ object SilverHalidePhysicsEngine {
           outB = t * pB * warmthB
         } else {
           val (tR, tG, tB, gmR, gmG, gmB) = channelCurveOffsets(stock)
-          val hR = hdCurve(eR * (1f + crystalR), stock.toeStrength * tR, stock.shoulderStrength, stock.baseGamma * gmR)
-          val hG = hdCurve(eG * (1f + crystalG), stock.toeStrength * tG, stock.shoulderStrength, stock.baseGamma * gmG)
-          val hB = hdCurve(eB * (1f + crystalB), stock.toeStrength * tB, stock.shoulderStrength, stock.baseGamma * gmB)
+          val hR = developCharacteristicCurve(eR * (1f + crystalR), stock, tR, gmR)
+          val hG = developCharacteristicCurve(eG * (1f + crystalG), stock, tG, gmG)
+          val hB = developCharacteristicCurve(eB * (1f + crystalB), stock, tB, gmB)
           sumDensity += (hR + hG + hB) / 3.0
 
           val (mR, mG, mB) = applyScannerColorMatrix(hR, hG, hB, stock)
@@ -747,80 +747,108 @@ object SilverHalidePhysicsEngine {
   }
 
   private fun applyStockToneCharacter(r: Float, g: Float, b: Float, stock: FilmStock): Triple<Float, Float, Float> {
+    // True linear radiometric shadow/highlight tinting (0.001-0.005 linear preserves deep film blacks without milky lift)
     val luma = (0.2126f * r + 0.7152f * g + 0.0722f * b).coerceIn(0f, 1.2f)
-    val shadowMask = (1f - min(1f, luma * 1.15f)).pow(2.2f)
-    val highMask = (max(0f, luma - 0.42f) / 0.58f).coerceIn(0f, 1f).pow(1.6f)
+    val shadowMask = exp(-luma * 14f)
+    val highMask = (max(0f, luma - 0.35f) / 0.65f).coerceIn(0f, 1f).pow(1.5f)
 
     return when (stock) {
       FilmStock.LIMINAL_640T -> Triple(
-        max(0f, r - shadowMask * 0.008f),
-        max(0f, g + shadowMask * 0.011f),
-        max(0f, b + shadowMask * 0.023f),
+        max(0f, r - shadowMask * 0.0015f),
+        max(0f, g + shadowMask * 0.0022f),
+        max(0f, b + shadowMask * 0.0052f),
       )
       FilmStock.IMPOSSIBLE_640T -> Triple(
-        max(0f, r - shadowMask * 0.014f + highMask * 0.015f),
-        max(0f, g + shadowMask * 0.019f),
-        max(0f, b + shadowMask * 0.040f),
+        max(0f, r - shadowMask * 0.0020f + highMask * 0.018f),
+        max(0f, g + shadowMask * 0.0034f),
+        max(0f, b + shadowMask * 0.0075f),
       )
       FilmStock.KODAK_PORTRA_400 -> Triple(
-        // Warm airy cream shadows + golden peach luminous highlights
-        max(0f, r + shadowMask * 0.014f + highMask * 0.022f),
-        max(0f, g + shadowMask * 0.012f + highMask * 0.012f),
-        max(0f, b + shadowMask * 0.009f - highMask * 0.014f),
+        // Rich blacks + subtle warm cream shadow floor + luminous golden-peach highlight roll-off
+        max(0f, r + shadowMask * 0.0026f + highMask * 0.028f),
+        max(0f, g + shadowMask * 0.0020f + highMask * 0.015f),
+        max(0f, b + shadowMask * 0.0012f - highMask * 0.018f),
       )
       FilmStock.KODAK_GOLD_200 -> Triple(
-        // Nostalgic warm golden-amber midtones & highlights
-        max(0f, r + shadowMask * 0.010f + highMask * 0.032f),
-        max(0f, g + shadowMask * 0.006f + highMask * 0.016f),
-        max(0f, b - shadowMask * 0.004f - highMask * 0.026f),
+        // Nostalgic honey-amber warmth with crisp RA-4 shadow depth
+        max(0f, r + shadowMask * 0.0022f + highMask * 0.038f),
+        max(0f, g + shadowMask * 0.0014f + highMask * 0.020f),
+        max(0f, b - shadowMask * 0.0008f - highMask * 0.030f),
       )
       FilmStock.FUJI_SUPERIA_400 -> Triple(
-        // Cool emerald-mint shadows with subtle magenta/warm highlight lift
-        max(0f, r - shadowMask * 0.008f + highMask * 0.014f),
-        max(0f, g + shadowMask * 0.018f),
-        max(0f, b + shadowMask * 0.012f - highMask * 0.008f),
+        // Subtle cool emerald-mint shadow undertone + warm highlight lift
+        max(0f, r - shadowMask * 0.0014f + highMask * 0.016f),
+        max(0f, g + shadowMask * 0.0036f),
+        max(0f, b + shadowMask * 0.0024f - highMask * 0.010f),
       )
       FilmStock.FUJI_VELVIA_50 -> Triple(
-        // Deep velvet blacks with unmistakable magenta-gold slide highlight tint
-        max(0f, r + highMask * 0.024f - shadowMask * 0.006f),
-        max(0f, g - highMask * 0.008f),
-        max(0f, b + shadowMask * 0.008f + highMask * 0.012f),
+        // Deep E-6 slide D-max + subtle magenta-gold sunset highlight tint
+        max(0f, r + highMask * 0.026f - shadowMask * 0.0008f),
+        max(0f, g - highMask * 0.010f),
+        max(0f, b + shadowMask * 0.0014f + highMask * 0.014f),
       )
       FilmStock.KODAK_EKTACHROME_E100 -> Triple(
-        // Crisp cool-blue shadows and clean bright slide whites
-        max(0f, r - shadowMask * 0.006f),
-        max(0f, g + shadowMask * 0.002f),
-        max(0f, b + shadowMask * 0.014f + highMask * 0.008f),
+        // Crisp cool-azure shadow depth + clean neutral slide whites
+        max(0f, r - shadowMask * 0.0010f),
+        max(0f, g + shadowMask * 0.0004f),
+        max(0f, b + shadowMask * 0.0028f + highMask * 0.010f),
       )
       else -> Triple(r, g, b)
     }
   }
 
   /**
-   * Hurter & Driffield (H&D) sensitometric characteristic curve.
-   * Maps linear exposure E to optical density / scanned transmittance with realistic
-   * shadow toe compression, linear midtone contrast, and smooth highlight shoulder roll-off.
+   * Datasheet-calibrated two-stage sensitometric curve anchored at exact 18% middle gray (E = 0.18):
+   * - Color Negatives & B&W (C-41 / ECN-2 / Silver): Low-gamma negative H&D curve (wide highlight latitude)
+   *   projected onto a steep RA-4 / Silver Gelatin enlarger print paper curve (deep velvety blacks + soft highlight roll-off).
+   * - E-6 Slide Reversal (Velvia 50 / Ektachrome E100): Direct positive transmittance curve with steep native slope & deep D-max.
    */
-  private fun hdCurve(exposure: Float, toe: Float, shoulder: Float, gamma: Float): Float {
+  private fun developCharacteristicCurve(
+    exposure: Float,
+    stock: FilmStock,
+    toeMult: Float,
+    gammaMult: Float,
+  ): Float {
     val e = max(1e-5f, exposure)
-    val logE = log10(e + 0.008f)
-    // Shift so middle gray (0.18) centers neatly on the linear portion of the H&D curve
-    val x = (logE + 0.62f) * gamma * 2.15f
-    val sig = 1f / (1f + exp(-x))
-    // Toe lift prevents harsh digital shadow crush; shoulder preserves specular detail
-    val shaped = sig.pow(1f + toe * 0.45f)
-    return (shaped * (0.98f + shoulder * 0.06f)).coerceIn(0f, 1.25f)
+    // Log10 exposure centered at exact 18% middle gray (log10(0.18) = -0.7447)
+    val u = log10(e + 0.0018f) + 0.7447f
+    val toe = stock.toeStrength * toeMult
+    val shoulderSpread = if (u > 0f) (0.72f + stock.shoulderStrength * 0.34f) else 1.0f
+
+    return if (stock.process == com.halidelab.app.model.EmulsionProcess.E6_SLIDE) {
+      // Direct E-6 Slide positive transmittance curve (calibrated shadow latitude + rich D-max)
+      val slope = stock.negGamma * gammaMult * 1.12f
+      val centered = (u / shoulderSpread) * slope
+      if (centered >= 0f) {
+        (0.18f + 0.85f * (1f - exp(-centered * 1.28f))).coerceIn(0f, 1.15f)
+      } else {
+        (0.18f * exp(centered * (1.42f + toe * 0.72f))).coerceIn(0f, 1.15f)
+      }
+    } else {
+      // Stage A: Negative Film H&D Density (wide +4-stop shoulder for Portra / Vision3 / HP5+)
+      val negLog = 2.35f * stock.negGamma * gammaMult * (u / shoulderSpread)
+      val negDensity = 1f / (1f + exp(-negLog))
+
+      // Stage B: RA-4 / Silver Gelatin Print Paper Characteristic Curve (anchored at 0.18 linear middle gray)
+      val paperCentered = (negDensity - 0.50f) * stock.paperGamma * 2.15f
+      if (paperCentered >= 0f) {
+        (0.18f + 0.84f * (1f - exp(-paperCentered * 1.16f))).coerceIn(0f, 1.15f)
+      } else {
+        (0.18f * exp(paperCentered * (1.85f + toe * 1.25f))).coerceIn(0f, 1.15f)
+      }
+    }
   }
 
   private fun applyScannerGrade(v: Float, densityOffset: Float, contrast: Float, baseFloor: Float): Float {
-    val centered = (v + densityOffset - 0.48f) * contrast + 0.48f
-    return max(baseFloor, centered)
+    // Pivot scanner contrast in linear light around 18% middle gray so shadows stay deeply anchored!
+    val exposed = max(1e-5f, v * 2.0.pow((densityOffset * 3.5).toDouble()).toFloat())
+    val contrasted = 0.18f * (exposed / 0.18f).pow(contrast)
+    return max(baseFloor, contrasted)
   }
 
   /**
-   * Multi-size silver halide crystal population noise model.
-   * Models fast coarse crystals (shadows), medium crystals (midtones), and fine slow crystals (highlights)
-   * with exposure-dependent Poisson probability so grain organically peaks in mid-shadows and refines in highlights.
+   * Multi-size silver halide crystal population noise model anchored to published RMS / PGI granularity.
+   * Includes shadow grain suppression for Kodak DLT / T-Grain emulsions (Vision3 500T, Portra 400).
    */
   private fun simulateSilverCrystalNoise(
     x: Int,
@@ -829,6 +857,7 @@ object SilverHalidePhysicsEngine {
     exposure: Float,
     grainAmt: Float,
     clumping: Float,
+    shadowSuppression: Float = 0f,
   ): Float {
     if (grainAmt <= 0.001f) return 0f
 
@@ -838,15 +867,16 @@ object SilverHalidePhysicsEngine {
     val pFine = 1f - exp(-exposure * 0.75f)
 
     // Variance of binomial silver development peaks around p*(1-p) -> natural organic grain envelope!
-    val envFast = sqrt(max(0f, pFast * (1f - pFast * 0.72f)))
+    val dltScale = 1f - shadowSuppression * exp(-exposure * 12f)
+    val envFast = sqrt(max(0f, pFast * (1f - pFast * 0.72f))) * dltScale
     val envMed = sqrt(max(0f, pMed * (1f - pMed * 0.62f)))
     val envFine = sqrt(max(0f, pFine * (1f - pFine * 0.45f)))
 
     // Fine single-pixel crystals
     val nFine = gaussianHash(x, y, layerSeed)
-    // Medium 2x2 dye-cloud clumping (bilinearly coherent across adjacent pixels)
+    // Medium 2x2 dye-cloud clumping
     val nMed = gaussianHash(x shr 1, y shr 1, layerSeed + 31)
-    // Coarse 4x4 fast tabular crystal clusters (visible in deep shadows)
+    // Coarse 4x4 fast tabular crystal clusters
     val nCoarse = gaussianHash(x shr 2, y shr 2, layerSeed + 67)
 
     val combined = (nFine * envFine * 0.55f + nMed * envMed * (0.45f + clumping * 0.35f) + nCoarse * envFast * (0.28f + clumping * 0.42f))
