@@ -525,6 +525,137 @@
 
         <div id="showcaseGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5"></div>
       </section>
+
+      <!-- DATASHEET CALIBRATION METHODOLOGY SECTION -->
+      <section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 sm:p-6 space-y-5">
+        <div>
+          <span class="mono text-xs uppercase tracking-wider text-[var(--primary)]">Calibration Method · Kodak &amp; Fujifilm Datasheets</span>
+          <h2 class="text-xl font-semibold mt-0.5">How Each Film Stock Is Scientifically Calibrated</h2>
+          <p class="text-sm text-[var(--muted-foreground)] mt-1 max-w-3xl leading-relaxed">
+            Instead of arbitrary color grading presets, HalideLab’s emulsion parameters follow the datasheet-driven sensitometry workflow popularized by open spectral projects like <span class="mono text-[var(--foreground)]">agx-emulsion</span>—anchoring every stock’s tone curve, grain variance, and spectral response to published Kodak and Fujifilm technical publications.
+          </p>
+        </div>
+
+        <!-- 3 Calibration Pillars -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+          <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-4 space-y-2">
+            <div class="mono text-[var(--primary)] font-semibold">1 · NEGATIVE × RA-4 PRINT vs E-6 SLIDE</div>
+            <p class="text-[var(--muted-foreground)] leading-relaxed">
+              Real color negatives (Portra 400, Gold 200, Vision3 500T) have a low negative contrast (<span class="mono">γ ≈ 0.58–0.72</span>) with huge +4-stop highlight latitude—their final deep blacks come from enlarging onto steep <strong class="text-[var(--foreground)]">RA-4 photographic paper</strong> (<span class="mono">γ ≈ 1.92–2.22</span>). HalideLab models both stages separately, anchored at exact <strong class="text-[var(--foreground)]">18% middle gray (<span class="mono">E = 0.18</span>)</strong>. E-6 slides (Velvia 50, E100) bypass the paper stage for direct positive transmittance.
+            </p>
+          </div>
+          <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-4 space-y-2">
+            <div class="mono text-[var(--chart-2)] font-semibold">2 · RMS / PGI GRANULARITY &amp; DLT</div>
+            <p class="text-[var(--muted-foreground)] leading-relaxed">
+              Each stock’s 3-population silver halide crystal noise is scaled to manufacturer <strong class="text-[var(--foreground)]">Diffuse RMS Granularity</strong> or <strong class="text-[var(--foreground)]">Print Grain Index (PGI)</strong>—from razor-fine Ektachrome E100 (<span class="mono">RMS 8</span>) and Velvia 50 (<span class="mono">RMS 9</span>) up to classic gritty Kodak Tri-X 400 (<span class="mono">RMS 17</span>). Vision3/Portra stocks also apply <strong class="text-[var(--foreground)]">DLT / T-Grain shadow suppression</strong> to keep deep shadows clean.
+            </p>
+          </div>
+          <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-4 space-y-2">
+            <div class="mono text-[var(--chart-3)] font-semibold">3 · SPECTRAL, DIR &amp; LINEAR D-MAX</div>
+            <p class="text-[var(--muted-foreground)] leading-relaxed">
+              Spectral sensitivity matrices capture tungsten 3200K balance, Fujifilm’s 4th cyan-green layer, and panchromatic B&amp;W channel weights. Local <strong class="text-[var(--foreground)]">DIR coupler / Eberhard adjacency</strong> adds natural micro-contrast, while shadow toning and D-max black floors (<span class="mono">0.002–0.0042</span> linear) are calibrated in true linear light so blacks stay rich under sRGB encoding.
+            </p>
+          </div>
+        </div>
+
+        <!-- Datasheet Calibration Reference Table -->
+        <div class="w-full overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs min-w-[740px]">
+            <thead>
+              <tr class="border-b border-[var(--border)] mono text-[var(--muted-foreground)]">
+                <th class="py-2.5 pr-3">Film Stock</th>
+                <th class="py-2.5 px-2">Reference Datasheet</th>
+                <th class="py-2.5 px-2">Process Pipeline</th>
+                <th class="py-2.5 px-2">Measured Grain</th>
+                <th class="py-2.5 px-2">Neg γ × Paper γ</th>
+                <th class="py-2.5 pl-2">Linear D-Max Floor</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[var(--border)]">
+              <tr>
+                <td class="py-2 pr-3 font-medium text-[var(--foreground)]">Kodak Portra 400</td>
+                <td class="py-2 px-2 mono text-[var(--muted-foreground)]">Kodak Pub E-4050</td>
+                <td class="py-2 px-2 mono">C-41 → Endura RA-4</td>
+                <td class="py-2 px-2 mono">PGI 46 (T-Grain)</td>
+                <td class="py-2 px-2 mono">0.58 × 2.06</td>
+                <td class="py-2 pl-2 mono">0.0042</td>
+              </tr>
+              <tr>
+                <td class="py-2 pr-3 font-medium text-[var(--foreground)]">Kodak Gold 200</td>
+                <td class="py-2 px-2 mono text-[var(--muted-foreground)]">Kodak Pub E-7022</td>
+                <td class="py-2 px-2 mono">C-41 → RA-4</td>
+                <td class="py-2 px-2 mono">PGI 44</td>
+                <td class="py-2 px-2 mono">0.64 × 2.08</td>
+                <td class="py-2 pl-2 mono">0.0036</td>
+              </tr>
+              <tr>
+                <td class="py-2 pr-3 font-medium text-[var(--foreground)]">Fuji Superia 400</td>
+                <td class="py-2 px-2 mono text-[var(--muted-foreground)]">Fuji AF3-067E</td>
+                <td class="py-2 px-2 mono">C-41 → Frontier</td>
+                <td class="py-2 px-2 mono">4th Layer Fine</td>
+                <td class="py-2 px-2 mono">0.66 × 2.05</td>
+                <td class="py-2 pl-2 mono">0.0034</td>
+              </tr>
+              <tr>
+                <td class="py-2 pr-3 font-medium text-[var(--foreground)]">Liminal 640T</td>
+                <td class="py-2 px-2 mono text-[var(--muted-foreground)]">Vision3 500T H-1-5219</td>
+                <td class="py-2 px-2 mono">ECN-2 (No Remjet)</td>
+                <td class="py-2 px-2 mono">RMS 9.5 (DLT)</td>
+                <td class="py-2 px-2 mono">0.64 × 1.92</td>
+                <td class="py-2 pl-2 mono">0.0038</td>
+              </tr>
+              <tr>
+                <td class="py-2 pr-3 font-medium text-[var(--foreground)]">Impossible 640T</td>
+                <td class="py-2 px-2 mono text-[var(--muted-foreground)]">Vision3 Pushed +1.5</td>
+                <td class="py-2 px-2 mono">ECN-2 High Halation</td>
+                <td class="py-2 px-2 mono">RMS 13</td>
+                <td class="py-2 px-2 mono">0.72 × 2.04</td>
+                <td class="py-2 pl-2 mono">0.0030</td>
+              </tr>
+              <tr>
+                <td class="py-2 pr-3 font-medium text-[var(--foreground)]">Fujichrome Velvia 50</td>
+                <td class="py-2 px-2 mono text-[var(--muted-foreground)]">Fuji AF3-096E (160 lp/mm)</td>
+                <td class="py-2 px-2 mono">E-6 Direct Slide</td>
+                <td class="py-2 px-2 mono">RMS 9</td>
+                <td class="py-2 px-2 mono">1.32 (Direct)</td>
+                <td class="py-2 pl-2 mono">0.0020</td>
+              </tr>
+              <tr>
+                <td class="py-2 pr-3 font-medium text-[var(--foreground)]">Ektachrome E100</td>
+                <td class="py-2 px-2 mono text-[var(--muted-foreground)]">Kodak Pub E-4000</td>
+                <td class="py-2 px-2 mono">E-6 Direct Slide</td>
+                <td class="py-2 px-2 mono">RMS 8</td>
+                <td class="py-2 px-2 mono">1.22 (Direct)</td>
+                <td class="py-2 pl-2 mono">0.0024</td>
+              </tr>
+              <tr>
+                <td class="py-2 pr-3 font-medium text-[var(--foreground)]">Kodak Tri-X 400</td>
+                <td class="py-2 px-2 mono text-[var(--muted-foreground)]">Kodak F-4017 (D-76 CI 0.56)</td>
+                <td class="py-2 px-2 mono">B&amp;W → Grade 3 Fiber</td>
+                <td class="py-2 px-2 mono">RMS 17 (Cubic)</td>
+                <td class="py-2 px-2 mono">0.62 × 2.22</td>
+                <td class="py-2 pl-2 mono">0.0030</td>
+              </tr>
+              <tr>
+                <td class="py-2 pr-3 font-medium text-[var(--foreground)]">Ilford HP5 Plus</td>
+                <td class="py-2 px-2 mono text-[var(--muted-foreground)]">Ilford ID-11 (G-bar 0.62)</td>
+                <td class="py-2 px-2 mono">B&amp;W → Grade 2 Baryta</td>
+                <td class="py-2 px-2 mono">RMS 16</td>
+                <td class="py-2 px-2 mono">0.58 × 1.98</td>
+                <td class="py-2 pl-2 mono">0.0040</td>
+              </tr>
+              <tr>
+                <td class="py-2 pr-3 font-medium text-[var(--foreground)]">Technoir BW 800</td>
+                <td class="py-2 px-2 mono text-[var(--muted-foreground)]">High-Speed Cinema B&amp;W</td>
+                <td class="py-2 px-2 mono">B&amp;W → Selenium Silver</td>
+                <td class="py-2 px-2 mono">RMS 15</td>
+                <td class="py-2 px-2 mono">0.64 × 2.12</td>
+                <td class="py-2 pl-2 mono">0.0028</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
     </div><!-- END TAB 2: REAL RAW SHOWCASE -->
 
     <!-- LIGHTBOX MODAL -->
