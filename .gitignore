@@ -15,3 +15,6 @@ macos/build
 .externalNativeBuild
 .cxx
 local.properties
+
+web-engine/build/
+kotlin-js-store/

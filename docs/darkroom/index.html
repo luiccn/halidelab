@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HalideLab Web Darkroom — Kotlin/Wasm Silver Halide Film Engine</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --bg: #09090B;
+      --panel: #121216;
+      --card: #18181D;
+      --border: #27272F;
+      --fg: #F2EDE4;
+      --muted: #9C978E;
+      --accent: #EB8A3E;
+      --accent-fg: #09090B;
+    }
+    * { box-sizing: border-box; }
+    body { background: var(--bg); color: var(--fg); margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Inter", sans-serif; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    input[type="range"] { accent-color: var(--accent); height: 4px; cursor: pointer; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #2D2D36; border-radius: 99px; }
+  </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden antialiased">
+
+  <!-- TOP BAR -->
+  <header class="h-12 shrink-0 border-b border-[var(--border)] bg-[var(--panel)] px-3 sm:px-4 flex items-center justify-between gap-2 z-20">
+    <div class="flex items-center gap-3 min-w-0">
+      <a href="../" class="mono text-sm font-bold tracking-wider text-[var(--accent)] hover:opacity-90 whitespace-nowrap">HALIDELAB</a>
+      <div class="hidden sm:flex items-center rounded-lg border border-[var(--border)] bg-[var(--bg)] p-0.5 gap-0.5 text-xs mono">
+        <a href="../#engine" class="px-2.5 py-1 rounded text-[var(--muted)] hover:text-[var(--fg)] transition">Physics Engine</a>
+        <a href="../#showcase" class="px-2.5 py-1 rounded text-[var(--muted)] hover:text-[var(--fg)] transition">RAW Showcase</a>
+        <span class="px-2.5 py-1 rounded bg-[var(--accent)] text-[var(--accent-fg)] font-semibold">Web Darkroom</span>
+      </div>
+      <span id="engineBadge" class="mono text-[11px] px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--bg)] text-amber-300 truncate">
+        Loading Kotlin/Wasm…
+      </span>
+    </div>
+
+    <div class="flex items-center gap-2 shrink-0">
+      <span class="hidden md:inline-block mono text-[11px] text-emerald-400/90 px-2 py-0.5 rounded border border-emerald-500/30 bg-emerald-950/30">
+        100% Local · Zero Uploads
+      </span>
+      <button id="exportJpgBtn" disabled class="mono text-xs px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--fg)] hover:border-[var(--accent)] disabled:opacity-40 cursor-pointer">
+        Export JPEG
+      </button>
+      <button id="exportTiffBtn" disabled class="mono text-xs px-2.5 py-1.5 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] font-semibold hover:opacity-95 disabled:opacity-40 cursor-pointer">
+        16-bit TIFF
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN 3-PANE DARKROOM WORKSPACE -->
+  <div class="flex-1 flex min-h-0 overflow-hidden">
+
+    <!-- LEFT SIDEBAR: FILMSTRIP & FILE IMPORT -->
+    <aside class="w-56 lg:w-64 shrink-0 border-r border-[var(--border)] bg-[var(--panel)] flex flex-col min-h-0">
+      <div class="p-3 border-b border-[var(--border)] space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="mono text-[11px] uppercase tracking-wider text-[var(--muted)]">Negatives</span>
+          <span id="fileCountBadge" class="mono text-[11px] text-[var(--muted)]">0 files</span>
+        </div>
+        <label id="dropZone" class="block rounded-xl border border-dashed border-[var(--border)] hover:border-[var(--accent)] bg-[var(--bg)] p-3 text-center cursor-pointer transition">
+          <input id="fileInput" type="file" multiple accept=".raf,.RAF,.dng,.DNG,.arw,.ARW,.cr2,.CR2,.nef,.NEF,image/*" class="hidden" />
+          <div class="mono text-xs font-semibold text-[var(--accent)]">+ Open RAW / Photo</div>
+          <div class="text-[11px] text-[var(--muted)] mt-0.5">.RAF · .DNG · JPEG · PNG</div>
+        </label>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button id="loadSampleBtn" class="mono text-[11px] py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--fg)] hover:border-[var(--accent)] cursor-pointer">
+            Sample X-T4
+          </button>
+          <button id="syncRecipeBtn" disabled class="mono text-[11px] py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--muted)] hover:text-[var(--fg)] disabled:opacity-40 cursor-pointer">
+            Sync All
+          </button>
+        </div>
+      </div>
+
+      <div id="filmstrip" class="flex-1 overflow-y-auto p-2 space-y-1.5">
+        <div class="p-4 text-center text-xs text-[var(--muted)] leading-relaxed">
+          Drop Fujifilm <span class="mono text-[var(--fg)]">.RAF</span>, phone <span class="mono text-[var(--fg)]">.DNG</span>, or JPEG/PNG files here — or click <strong class="text-[var(--fg)]">Sample X-T4</strong>.
+        </div>
+      </div>
+    </aside>
+
+    <!-- CENTER VIEWPORT: CANVAS + TOOLBAR + MICROSCOPE -->
+    <main class="flex-1 flex flex-col min-w-0 min-h-0 bg-[#070709] relative">
+      <!-- Viewport Toolbar -->
+      <div class="h-10 shrink-0 border-b border-[var(--border)] bg-[var(--panel)]/90 px-3 flex items-center justify-between gap-2 text-xs z-10">
+        <div class="flex items-center gap-2 min-w-0">
+          <span id="activeFileName" class="mono font-semibold text-[var(--fg)] truncate">No negative loaded</span>
+          <span id="activeFileMeta" class="hidden md:inline mono text-[11px] text-[var(--muted)] truncate"></span>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0 mono text-[11px]">
+          <button id="rawCompareBtn" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] text-[var(--fg)] cursor-pointer" title="Hold Space or click to view Linear RAW">RAW</button>
+          <button id="clipOverlayBtn" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] text-[var(--fg)] cursor-pointer" title="Highlight & Halation Clipping (Z)">Clip</button>
+          <button id="microToggleBtn" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] text-[var(--fg)] cursor-pointer" title="16x Voronoi Grain Microscope">16× Loupe</button>
+          <div class="flex rounded border border-[var(--border)] bg-[var(--bg)] overflow-hidden">
+            <button data-zoom="1" class="zoom-btn px-2 py-1 bg-[var(--accent)] text-[var(--accent-fg)] font-semibold cursor-pointer">Fit</button>
+            <button data-zoom="2" class="zoom-btn px-2 py-1 text-[var(--muted)] cursor-pointer">100%</button>
+            <button data-zoom="3" class="zoom-btn px-2 py-1 text-[var(--muted)] cursor-pointer">200%</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Canvas Stage -->
+      <div id="canvasViewport" class="flex-1 overflow-auto flex items-center justify-center p-4 relative select-none">
+        <div id="emptyHero" class="max-w-md text-center space-y-3 p-6 rounded-2xl border border-[var(--border)] bg-[var(--panel)]">
+          <div class="mono text-xs uppercase tracking-widest text-[var(--accent)]">Kotlin/Wasm Physics Engine v3</div>
+          <h1 class="text-lg font-semibold">HalideLab Web Darkroom</h1>
+          <p class="text-xs text-[var(--muted)] leading-relaxed">
+            Develop real <strong class="text-[var(--fg)]">Fujifilm .RAF</strong>, <strong class="text-[var(--fg)]">Bayer .DNG</strong>, and JPEG/PNG photographs through the exact 32-bit float silver-halide engine compiled from Kotlin to WebAssembly. Everything runs locally in your browser.
+          </p>
+          <div class="flex justify-center gap-2 pt-1">
+            <button onclick="document.getElementById('fileInput').click()" class="mono text-xs px-3.5 py-2 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] font-semibold cursor-pointer">
+              Open .RAF / .DNG
+            </button>
+            <button onclick="document.getElementById('loadSampleBtn').click()" class="mono text-xs px-3.5 py-2 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--fg)] cursor-pointer">
+              Try Sample X-T4
+            </button>
+          </div>
+        </div>
+
+        <canvas id="mainCanvas" class="hidden max-w-full max-h-full rounded-lg shadow-2xl border border-[var(--border)]/60 cursor-crosshair"></canvas>
+
+        <!-- Busy Overlay -->
+        <div id="busyOverlay" class="hidden absolute inset-0 bg-black/60 backdrop-blur-[2px] flex items-center justify-center z-20">
+          <div class="mono text-xs px-4 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--panel)] text-amber-300 shadow-xl" id="busyText">
+            Developing in Kotlin/Wasm…
+          </div>
+        </div>
+
+        <!-- Floating 16x Voronoi Microscope Panel -->
+        <div id="microPanel" class="hidden absolute bottom-4 left-4 w-72 rounded-xl border border-[var(--border)] bg-[var(--panel)]/95 backdrop-blur p-3 shadow-2xl z-20 space-y-2 text-xs">
+          <div class="flex items-center justify-between">
+            <span class="mono text-[11px] font-semibold text-[var(--accent)]">16× VORONOI MICROSCOPE</span>
+            <button id="closeMicroBtn" class="mono text-[11px] text-[var(--muted)] hover:text-[var(--fg)] cursor-pointer">✕</button>
+          </div>
+          <div class="grid grid-cols-5 gap-1 mono text-[10px]">
+            <button data-ch="COMPOSITE" class="mc-ch-btn py-1 rounded bg-[var(--accent)] text-[var(--accent-fg)] font-semibold cursor-pointer">RGB</button>
+            <button data-ch="RED_CYAN" class="mc-ch-btn py-1 rounded bg-[var(--card)] text-red-400 cursor-pointer">R/C</button>
+            <button data-ch="GREEN_MAGENTA" class="mc-ch-btn py-1 rounded bg-[var(--card)] text-emerald-400 cursor-pointer">G/M</button>
+            <button data-ch="BLUE_YELLOW" class="mc-ch-btn py-1 rounded bg-[var(--card)] text-blue-400 cursor-pointer">B/Y</button>
+            <button data-ch="RAW_LINEAR" class="mc-ch-btn py-1 rounded bg-[var(--card)] text-[var(--muted)] cursor-pointer">RAW</button>
+          </div>
+          <canvas id="microCanvas" width="224" height="224" class="w-full aspect-square rounded-lg border border-[var(--border)] bg-black block"></canvas>
+          <div class="grid grid-cols-2 gap-1.5 mono text-[11px] text-[var(--muted)]">
+            <div>Zone: <span id="mcZone" class="text-[var(--fg)]">—</span></div>
+            <div>Grain: <span id="mcMicrons" class="text-[var(--fg)]">—</span></div>
+            <div class="col-span-2">Crystal: <span id="mcCrystal" class="text-[var(--accent)]">—</span></div>
+          </div>
+          <div class="text-[10px] text-[var(--muted)]">Click anywhere on the photo to inspect crystals.</div>
+        </div>
+      </div>
+
+      <!-- Status Footer -->
+      <div class="h-7 shrink-0 border-t border-[var(--border)] bg-[var(--panel)] px-3 flex items-center justify-between mono text-[11px] text-[var(--muted)]">
+        <span id="statusLeft">Ready</span>
+        <span id="statusRight">Physics v3 · Kotlin/Wasm</span>
+      </div>
+    </main>
+
+    <!-- RIGHT SIDEBAR: DARKROOM CONTROLS -->
+    <aside class="w-72 lg:w-80 shrink-0 border-l border-[var(--border)] bg-[var(--panel)] overflow-y-auto p-3.5 space-y-4 text-xs">
+
+      <!-- RGB Histogram -->
+      <div class="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-2.5 space-y-1.5">
+        <div class="flex justify-between mono text-[10px] text-[var(--muted)]">
+          <span>RGB HISTOGRAM</span>
+          <span id="renderTimeReadout">—</span>
+        </div>
+        <canvas id="histCanvas" width="256" height="62" class="w-full h-14 block rounded"></canvas>
+      </div>
+
+      <!-- Film Stock Selector -->
+      <div class="space-y-1.5">
+        <div class="flex justify-between items-center">
+          <span class="mono text-[11px] uppercase tracking-wider text-[var(--muted)]">Film Emulsion (15)</span>
+          <span id="stockIsoBadge" class="mono text-[11px] text-[var(--accent)]">ISO 400</span>
+        </div>
+        <select id="stockSelect" class="w-full mono text-xs rounded-lg border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] px-2.5 py-2"></select>
+        <p id="stockDescText" class="text-[11px] text-[var(--muted)] leading-snug"></p>
+      </div>
+
+      <!-- Crystal Morphology Override -->
+      <div class="space-y-1.5">
+        <div class="flex justify-between items-center">
+          <span class="mono text-[11px] uppercase tracking-wider text-[var(--muted)]">Crystal Morphology</span>
+          <span id="crystalActiveBadge" class="mono text-[10px] text-[var(--accent)]">AUTO</span>
+        </div>
+        <div class="grid grid-cols-4 gap-1 mono text-[11px]">
+          <button data-crystal="AUTO" class="crystal-btn py-1.5 rounded-lg border border-[var(--border)] bg-[var(--accent)] text-[var(--accent-fg)] font-semibold cursor-pointer">Auto</button>
+          <button data-crystal="TABULAR_T_GRAIN" class="crystal-btn py-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] cursor-pointer">T-Grain</button>
+          <button data-crystal="CUBIC_CLASSIC" class="crystal-btn py-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] cursor-pointer">Cubic</button>
+          <button data-crystal="CORE_SHELL_DELTA" class="crystal-btn py-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] cursor-pointer">Delta</button>
+        </div>
+      </div>
+
+      <!-- Optical Filter, Format & Aspect Crop -->
+      <div class="grid grid-cols-2 gap-2">
+        <div class="space-y-1">
+          <label class="mono text-[10px] uppercase text-[var(--muted)]">Optical Filter</label>
+          <select id="filterSelect" class="w-full mono text-[11px] rounded-lg border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] px-2 py-1.5">
+            <option value="NONE">None</option>
+            <option value="WARM_85B">85B Warm</option>
+            <option value="YELLOW_8">Yellow #8</option>
+            <option value="ORANGE_21">Orange #21</option>
+            <option value="RED_25">Red #25A</option>
+            <option value="GREEN_11">Green #11</option>
+          </select>
+        </div>
+        <div class="space-y-1">
+          <label class="mono text-[10px] uppercase text-[var(--muted)]">Film Format</label>
+          <select id="formatSelect" class="w-full mono text-[11px] rounded-lg border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] px-2 py-1.5">
+            <option value="HALF_FRAME_18X24">Half 18×24</option>
+            <option value="FULL_FRAME_35MM" selected>35mm Full</option>
+            <option value="MEDIUM_FORMAT_6X7">120 (6×7)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="space-y-1.5">
+        <label class="mono text-[10px] uppercase text-[var(--muted)]">Aspect Crop</label>
+        <div class="grid grid-cols-4 gap-1 mono text-[10px]">
+          <button data-crop="ORIGINAL" class="crop-btn py-1 rounded border border-[var(--border)] bg-[var(--accent)] text-[var(--accent-fg)] font-semibold cursor-pointer">Orig</button>
+          <button data-crop="RATIO_3_2" class="crop-btn py-1 rounded border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] cursor-pointer">3:2</button>
+          <button data-crop="RATIO_4_3" class="crop-btn py-1 rounded border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] cursor-pointer">4:3</button>
+          <button data-crop="RATIO_1_1" class="crop-btn py-1 rounded border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] cursor-pointer">1:1</button>
+          <button data-crop="RATIO_16_9" class="crop-btn py-1 rounded border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] cursor-pointer">16:9</button>
+          <button data-crop="RATIO_239" class="crop-btn py-1 rounded border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] cursor-pointer">2.39</button>
+          <button data-crop="XPAN_65_24" class="crop-btn col-span-2 py-1 rounded border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] cursor-pointer">XPAN 65:24</button>
+        </div>
+      </div>
+
+      <!-- Exposure & Chemistry Sliders -->
+      <div class="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3 space-y-2.5">
+        <div class="mono text-[10px] uppercase tracking-wider text-[var(--accent)]">Exposure &amp; Chemistry</div>
+        <div>
+          <div class="flex justify-between mb-0.5"><span class="text-[var(--muted)]">Exposure EV</span><span id="valEv" class="mono">0.0 EV</span></div>
+          <input id="slEv" type="range" min="-2.5" max="2.5" step="0.1" value="0" class="w-full" />
+        </div>
+        <div>
+          <div class="flex justify-between mb-0.5"><span class="text-[var(--muted)]">Push / Pull Stops</span><span id="valPush" class="mono">0.0</span></div>
+          <input id="slPush" type="range" min="-1.0" max="3.0" step="0.5" value="0" class="w-full" />
+        </div>
+        <div>
+          <div class="flex justify-between mb-0.5"><span class="text-[var(--muted)]">Halation</span><span id="valHal" class="mono">100%</span></div>
+          <input id="slHal" type="range" min="0" max="200" step="5" value="100" class="w-full" />
+        </div>
+        <div>
+          <div class="flex justify-between mb-0.5"><span class="text-[var(--muted)]">Silver Grain</span><span id="valGrain" class="mono">100%</span></div>
+          <input id="slGrain" type="range" min="0" max="200" step="5" value="100" class="w-full" />
+        </div>
+      </div>
+
+      <!-- Virtual Scanner Controls -->
+      <div class="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3 space-y-2.5">
+        <div class="flex justify-between items-center">
+          <span class="mono text-[10px] uppercase tracking-wider text-[var(--accent)]">Virtual Film Scanner</span>
+          <button id="resetRecipeBtn" class="mono text-[10px] text-[var(--muted)] hover:text-[var(--fg)] cursor-pointer">Reset</button>
+        </div>
+        <div>
+          <div class="flex justify-between mb-0.5"><span class="text-[var(--muted)]">Scan Density</span><span id="valDensity" class="mono">0.00</span></div>
+          <input id="slDensity" type="range" min="-1.2" max="1.2" step="0.05" value="0" class="w-full" />
+        </div>
+        <div>
+          <div class="flex justify-between mb-0.5"><span class="text-[var(--muted)]">Contrast</span><span id="valContrast" class="mono">1.00</span></div>
+          <input id="slContrast" type="range" min="0.70" max="1.45" step="0.02" value="1.0" class="w-full" />
+        </div>
+        <div>
+          <div class="flex justify-between mb-0.5"><span class="text-[var(--muted)]">Warmth</span><span id="valWarmth" class="mono">0.00</span></div>
+          <input id="slWarmth" type="range" min="-1.0" max="1.0" step="0.05" value="0" class="w-full" />
+        </div>
+        <div>
+          <div class="flex justify-between mb-0.5"><span class="text-[var(--muted)]">Tint</span><span id="valTint" class="mono">0.00</span></div>
+          <input id="slTint" type="range" min="-1.0" max="1.0" step="0.05" value="0" class="w-full" />
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <script type="module">
+    import * as HalideWasm from './wasm/halidelab-engine.mjs';
+
+    const PREVIEW_MAX_EDGE = 1600;
+    let STOCKS = [];
+    let stockById = {};
+    let photos = [];
+    let activePhotoIdx = -1;
+    let showRawCompare = false;
+    let showClipping = false;
+    let microOpen = false;
+    let microNormX = 0.5;
+    let microNormY = 0.5;
+    let microChannel = 'COMPOSITE';
+    let zoomLevel = 1;
+    let libRawMod = null;
+    let renderTimer = null;
+
+    function defaultRecipe() {
+      return {
+        stockId: 'KODAK_PORTRA_400',
+        exposureEv: 0.0,
+        pushPullStops: 0.0,
+        halationStrength: 1.0,
+        grainIntensity: 1.0,
+        scanDensity: 0.0,
+        scanContrast: 1.0,
+        scanWarmth: 0.0,
+        scanTint: 0.0,
+        opticalFilter: 'NONE',
+        filmFormat: 'FULL_FRAME_35MM',
+        crystalOverride: 'AUTO',
+        aspectCrop: 'ORIGINAL',
+        showClippingOverlay: false,
+      };
+    }
+
+    function setBusy(on, text = 'Developing in Kotlin/Wasm…') {
+      document.getElementById('busyText').textContent = text;
+      document.getElementById('busyOverlay').classList.toggle('hidden', !on);
+    }
+
+    async function ensureLibRaw() {
+      if (libRawMod) return libRawMod;
+      const mod = await import('https://cdn.jsdelivr.net/npm/libraw-wasm/+esm');
+      libRawMod = mod.default || mod;
+      return libRawMod;
+    }
+
+    async function imageBlobToRgba(blob, maxEdge) {
+      const bmp = await createImageBitmap(blob, { imageOrientation: 'from-image' });
+      const scale = Math.min(1, maxEdge / Math.max(bmp.width, bmp.height));
+      const w = Math.max(2, Math.round(bmp.width * scale));
+      const h = Math.max(2, Math.round(bmp.height * scale));
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      const ctx = c.getContext('2d');
+      ctx.drawImage(bmp, 0, 0, w, h);
+      const data = ctx.getImageData(0, 0, w, h).data;
+      const thumbC = document.createElement('canvas');
+      thumbC.width = 96; thumbC.height = Math.max(48, Math.round(96 * h / w));
+      thumbC.getContext('2d').drawImage(bmp, 0, 0, thumbC.width, thumbC.height);
+      const thumbUrl = thumbC.toDataURL('image/jpeg', 0.72);
+      bmp.close();
+      return { w, h, rgba: new Uint8Array(data.buffer), thumbUrl };
+    }
+
+    function downsampleRgb16(src, w, h, channels, maxEdge) {
+      const longEdge = Math.max(w, h);
+      const step = longEdge > maxEdge ? Math.ceil(longEdge / maxEdge) : 1;
+      if (step <= 1) return { w, h, data: src, channels };
+      const nw = Math.max(2, Math.floor(w / step));
+      const nh = Math.max(2, Math.floor(h / step));
+      const out = new Uint16Array(nw * nh * 3);
+      for (let y = 0; y < nh; y++) {
+        const sy = Math.min(h - 1, y * step);
+        for (let x = 0; x < nw; x++) {
+          const sx = Math.min(w - 1, x * step);
+          const si = (sy * w + sx) * channels;
+          const di = (y * nw + x) * 3;
+          out[di] = src[si];
+          out[di + 1] = src[si + 1];
+          out[di + 2] = src[si + 2];
+        }
+      }
+      return { w: nw, h: nh, data: out, channels: 3 };
+    }
+
+    async function decodePhotoEntry(entry) {
+      const nameLower = entry.name.toLowerCase();
+      const isDng = nameLower.endsWith('.dng');
+      const isRaf = nameLower.endsWith('.raf');
+      const isRawExt = isDng || isRaf || /\.(arw|cr2|cr3|nef|orf|rw2|pef)$/.test(nameLower);
+
+      if (isDng && entry.bytes) {
+        setBusy(true, `Decoding ${entry.name} in Kotlin/Wasm Bayer DNG…`);
+        await new Promise(r => setTimeout(r, 10));
+        const res = JSON.parse(HalideWasm.decodeDngBytes(entry.bytes, PREVIEW_MAX_EDGE));
+        if (res.ok) {
+          entry.decodedKind = 'Kotlin/Wasm Bayer DNG';
+          entry.width = res.width;
+          entry.height = res.height;
+          entry.cameraModel = res.cameraModel || 'DNG RAW';
+          return true;
+        }
+      }
+
+      if (isRawExt && entry.bytes) {
+        setBusy(true, `Decoding ${entry.name} via LibRaw WebAssembly…`);
+        await new Promise(r => setTimeout(r, 10));
+        try {
+          const LibRaw = await ensureLibRaw();
+          const raw = new LibRaw();
+          await raw.open(entry.bytes, {
+            useCameraWb: true,
+            outputBps: 16,
+            noAutoBright: true,
+            gamm: [1, 1],
+            halfSize: true,
+          });
+          const meta = await raw.metadata().catch(() => ({}));
+          const img = await raw.imageData();
+          const channels = Math.max(3, Math.round(img.data.length / (img.width * img.height)));
+          let rgb16;
+          if (img.data instanceof Uint16Array) {
+            rgb16 = img.data;
+          } else {
+            rgb16 = new Uint16Array(img.data.length);
+            for (let i = 0; i < img.data.length; i++) rgb16[i] = img.data[i] * 257;
+          }
+          const ds = downsampleRgb16(rgb16, img.width, img.height, channels, PREVIEW_MAX_EDGE);
+          const cam = [meta.make, meta.model].filter(Boolean).join(' ') || (isRaf ? 'Fujifilm RAF' : 'Camera RAW');
+          const res = JSON.parse(HalideWasm.loadLinearRgb16(ds.data, ds.w, ds.h, ds.channels, cam));
+          if (res.ok) {
+            entry.decodedKind = 'LibRaw 16-bit Linear';
+            entry.width = res.width;
+            entry.height = res.height;
+            entry.cameraModel = cam;
+            return true;
+          }
+        } catch (err) {
+          console.warn('LibRaw decode fallback:', err);
+          if (isRaf) {
+            setBusy(true, `Extracting embedded full-res preview from ${entry.name}…`);
+            const jpgBytes = HalideWasm.extractRafPreviewBytes(entry.bytes);
+            if (jpgBytes && jpgBytes.length > 0) {
+              const blob = new Blob([jpgBytes], { type: 'image/jpeg' });
+              const dec = await imageBlobToRgba(blob, PREVIEW_MAX_EDGE);
+              HalideWasm.loadSrgbRgba(dec.rgba, dec.w, dec.h, 'Fujifilm RAF Preview');
+              entry.decodedKind = 'RAF Embedded Preview';
+              entry.width = dec.w; entry.height = dec.h;
+              entry.thumbUrl = dec.thumbUrl;
+              entry.rawRgba = dec.rgba;
+              entry.cameraModel = 'Fujifilm RAF';
+              return true;
+            }
+          }
+          throw err;
+        }
+      }
+
+      // Standard image (JPEG/PNG/WebP)
+      setBusy(true, `Linearizing ${entry.name} into 32-bit float…`);
+      await new Promise(r => setTimeout(r, 10));
+      const dec = await imageBlobToRgba(entry.blob, PREVIEW_MAX_EDGE);
+      HalideWasm.loadSrgbRgba(dec.rgba, dec.w, dec.h, entry.cameraModel || 'Photo');
+      entry.decodedKind = 'Linearized sRGB';
+      entry.width = dec.w;
+      entry.height = dec.h;
+      entry.thumbUrl = dec.thumbUrl;
+      entry.rawRgba = dec.rgba;
+      return true;
+    }
+
+    function drawHistogram(tel) {
+      const c = document.getElementById('histCanvas');
+      const ctx = c.getContext('2d');
+      const w = c.width, h = c.height;
+      ctx.fillStyle = '#0D0D11';
+      ctx.fillRect(0, 0, w, h);
+      if (!tel || !tel.rHist || !tel.rHist.length) return;
+      const maxVal = Math.max(1, ...tel.rHist, ...tel.gHist, ...tel.bHist);
+      const drawCh = (arr, col) => {
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.moveTo(0, h);
+        for (let i = 0; i < arr.length; i++) {
+          const x = (i / (arr.length - 1)) * w;
+          const y = h - (arr[i] / maxVal) * (h - 4);
+          ctx.lineTo(x, y);
+        }
+        ctx.lineTo(w, h);
+        ctx.closePath();
+        ctx.fill();
+      };
+      ctx.globalCompositeOperation = 'lighter';
+      drawCh(tel.rHist, 'rgba(239,68,68,0.55)');
+      drawCh(tel.gHist, 'rgba(34,197,94,0.55)');
+      drawCh(tel.bHist, 'rgba(59,130,246,0.55)');
+      ctx.globalCompositeOperation = 'source-over';
+    }
+
+    function renderActiveNow() {
+      if (activePhotoIdx < 0 || !photos[activePhotoIdx]) return;
+      const photo = photos[activePhotoIdx];
+      const recipe = { ...photo.recipe, showClippingOverlay: showClipping };
+      const canvas = document.getElementById('mainCanvas');
+      const ctx = canvas.getContext('2d');
+
+      if (showRawCompare && photo.rawRgba) {
+        canvas.width = photo.width;
+        canvas.height = photo.height;
+        ctx.putImageData(new ImageData(new Uint8ClampedArray(photo.rawRgba), photo.width, photo.height), 0, 0);
+        document.getElementById('statusLeft').textContent = `RAW Preview · ${photo.width}×${photo.height}`;
+        return;
+      }
+
+      const t0 = performance.now();
+      const rgba = HalideWasm.developActive(JSON.stringify(recipe));
+      const tel = JSON.parse(HalideWasm.getLastTelemetryJson());
+      const dt = Math.round(performance.now() - t0);
+
+      if (tel.outWidth > 0 && tel.outHeight > 0) {
+        canvas.width = tel.outWidth;
+        canvas.height = tel.outHeight;
+        ctx.putImageData(new ImageData(rgba, tel.outWidth, tel.outHeight), 0, 0);
+        canvas.classList.remove('hidden');
+        document.getElementById('emptyHero').classList.add('hidden');
+
+        if (!photo.thumbUrl) {
+          const tc = document.createElement('canvas');
+          tc.width = 96; tc.height = Math.max(48, Math.round(96 * tel.outHeight / tel.outWidth));
+          tc.getContext('2d').drawImage(canvas, 0, 0, tc.width, tc.height);
+          photo.thumbUrl = tc.toDataURL('image/jpeg', 0.72);
+          renderFilmstrip();
+        }
+      }
+
+      drawHistogram(tel);
+      document.getElementById('renderTimeReadout').textContent = `${dt} ms (Wasm)`;
+      document.getElementById('statusLeft').textContent = `${photo.decodedKind} · ${tel.outWidth}×${tel.outHeight} · Developed in ${dt} ms`;
+      if (microOpen) renderMicroscopeNow();
+    }
+
+    function scheduleRender() {
+      clearTimeout(renderTimer);
+      renderTimer = setTimeout(renderActiveNow, 16);
+    }
+
+    function renderMicroscopeNow() {
+      if (activePhotoIdx < 0 || !photos[activePhotoIdx]) return;
+      const photo = photos[activePhotoIdx];
+      const rgba = HalideWasm.renderMicroscope(JSON.stringify(photo.recipe), microNormX, microNormY, 224, 16.0, microChannel);
+      const tel = JSON.parse(HalideWasm.getMicroscopeTelemetryJson());
+      const mc = document.getElementById('microCanvas');
+      mc.getContext('2d').putImageData(new ImageData(rgba, 224, 224), 0, 0);
+      document.getElementById('mcZone').textContent = tel.zoneLabel;
+      document.getElementById('mcMicrons').textContent = `${tel.meanGrainMicrons.toFixed(2)} μm`;
+      document.getElementById('mcCrystal').textContent = tel.crystalLabel;
+    }
+
+    function syncControlsFromRecipe(recipe) {
+      const st = stockById[recipe.stockId] || STOCKS[0];
+      document.getElementById('stockSelect').value = recipe.stockId;
+      document.getElementById('stockIsoBadge').textContent = `ISO ${st.isoRating}`;
+      document.getElementById('stockDescText').textContent = st.description;
+      document.getElementById('filterSelect').value = recipe.opticalFilter;
+      document.getElementById('formatSelect').value = recipe.filmFormat;
+      document.getElementById('slEv').value = recipe.exposureEv;
+      document.getElementById('valEv').textContent = `${recipe.exposureEv > 0 ? '+' : ''}${recipe.exposureEv.toFixed(1)} EV`;
+      document.getElementById('slPush').value = recipe.pushPullStops;
+      document.getElementById('valPush').textContent = `${recipe.pushPullStops > 0 ? '+' : ''}${recipe.pushPullStops.toFixed(1)}`;
+      document.getElementById('slHal').value = Math.round(recipe.halationStrength * 100);
+      document.getElementById('valHal').textContent = `${Math.round(recipe.halationStrength * 100)}%`;
+      document.getElementById('slGrain').value = Math.round(recipe.grainIntensity * 100);
+      document.getElementById('valGrain').textContent = `${Math.round(recipe.grainIntensity * 100)}%`;
+      document.getElementById('slDensity').value = recipe.scanDensity;
+      document.getElementById('valDensity').textContent = recipe.scanDensity.toFixed(2);
+      document.getElementById('slContrast').value = recipe.scanContrast;
+      document.getElementById('valContrast').textContent = recipe.scanContrast.toFixed(2);
+      document.getElementById('slWarmth').value = recipe.scanWarmth;
+      document.getElementById('valWarmth').textContent = recipe.scanWarmth.toFixed(2);
+      document.getElementById('slTint').value = recipe.scanTint;
+      document.getElementById('valTint').textContent = recipe.scanTint.toFixed(2);
+
+      document.getElementById('crystalActiveBadge').textContent =
+        recipe.crystalOverride === 'AUTO' ? `AUTO (${st.crystalType.replace('_CLASSIC','').replace('TABULAR_','').replace('CORE_SHELL_','')})` : recipe.crystalOverride;
+
+      document.querySelectorAll('.crystal-btn').forEach(b => {
+        const on = b.dataset.crystal === recipe.crystalOverride;
+        b.className = `crystal-btn py-1.5 rounded-lg border border-[var(--border)] cursor-pointer ${on ? 'bg-[var(--accent)] text-[var(--accent-fg)] font-semibold' : 'bg-[var(--bg)] text-[var(--fg)]'}`;
+      });
+      document.querySelectorAll('.crop-btn').forEach(b => {
+        const on = b.dataset.crop === recipe.aspectCrop;
+        b.className = `crop-btn ${b.dataset.crop === 'XPAN_65_24' ? 'col-span-2 ' : ''}py-1 rounded border border-[var(--border)] cursor-pointer ${on ? 'bg-[var(--accent)] text-[var(--accent-fg)] font-semibold' : 'bg-[var(--bg)] text-[var(--fg)]'}`;
+      });
+    }
+
+    function renderFilmstrip() {
+      const wrap = document.getElementById('filmstrip');
+      document.getElementById('fileCountBadge').textContent = `${photos.length} file${photos.length === 1 ? '' : 's'}`;
+      document.getElementById('syncRecipeBtn').disabled = photos.length < 2;
+      if (!photos.length) return;
+      wrap.innerHTML = '';
+      photos.forEach((p, idx) => {
+        const active = idx === activePhotoIdx;
+        const st = stockById[p.recipe.stockId];
+        const el = document.createElement('button');
+        el.className = `w-full text-left p-2 rounded-xl border flex items-center gap-2.5 transition cursor-pointer ${active ? 'border-[var(--accent)] bg-[var(--card)]' : 'border-transparent hover:bg-[var(--card)]/60'}`;
+        el.innerHTML = `
+          <div class="w-12 h-12 rounded-lg bg-black border border-[var(--border)] overflow-hidden shrink-0 flex items-center justify-center mono text-[10px] text-[var(--muted)]">
+            ${p.thumbUrl ? `<img src="${p.thumbUrl}" class="w-full h-full object-cover" />` : p.ext.toUpperCase()}
+          </div>
+          <div class="min-w-0 flex-1">
+            <div class="mono text-[10px] text-[var(--accent)]">#${String(idx + 1).padStart(2, '0')} · ${st ? st.shortCode : ''}</div>
+            <div class="text-xs font-medium text-[var(--fg)] truncate">${p.name}</div>
+            <div class="mono text-[10px] text-[var(--muted)] truncate">${p.width ? `${p.width}×${p.height}` : p.ext.toUpperCase()}</div>
+          </div>
+        `;
+        el.onclick = () => selectPhoto(idx);
+        wrap.appendChild(el);
+      });
+    }
+
+    async function selectPhoto(idx) {
+      if (idx < 0 || idx >= photos.length) return;
+      activePhotoIdx = idx;
+      const p = photos[idx];
+      document.getElementById('activeFileName').textContent = p.name;
+      syncControlsFromRecipe(p.recipe);
+      renderFilmstrip();
+      try {
+        await decodePhotoEntry(p);
+        document.getElementById('activeFileMeta').textContent = `${p.cameraModel} · ${p.width}×${p.height}`;
+        document.getElementById('exportJpgBtn').disabled = false;
+        document.getElementById('exportTiffBtn').disabled = false;
+        renderActiveNow();
+        renderFilmstrip();
+      } catch (err) {
+        document.getElementById('statusLeft').textContent = `Decode error: ${err.message || err}`;
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    async function handleFiles(fileList) {
+      const startIdx = photos.length;
+      for (const file of fileList) {
+        const ext = (file.name.split('.').pop() || 'img').toLowerCase();
+        const isRaw = ['raf', 'dng', 'arw', 'cr2', 'cr3', 'nef', 'orf', 'rw2', 'pef'].includes(ext);
+        const bytes = isRaw ? new Uint8Array(await file.arrayBuffer()) : null;
+        photos.push({
+          name: file.name,
+          ext,
+          blob: file,
+          bytes,
+          recipe: defaultRecipe(),
+          width: 0,
+          height: 0,
+          cameraModel: '',
+          decodedKind: '',
+          thumbUrl: null,
+          rawRgba: null,
+        });
+      }
+      renderFilmstrip();
+      if (photos.length > startIdx) await selectPhoto(startIdx);
+    }
+
+    function applyZoom() {
+      const canvas = document.getElementById('mainCanvas');
+      if (zoomLevel === 1) {
+        canvas.style.maxWidth = '100%';
+        canvas.style.maxHeight = '100%';
+        canvas.style.width = '';
+        canvas.style.height = '';
+      } else {
+        canvas.style.maxWidth = 'none';
+        canvas.style.maxHeight = 'none';
+        canvas.style.width = `${canvas.width * (zoomLevel === 2 ? 1 : 2)}px`;
+        canvas.style.height = `${canvas.height * (zoomLevel === 2 ? 1 : 2)}px`;
+      }
+    }
+
+    async function boot() {
+      const res = await fetch('../film_stocks.json');
+      const catalogText = await res.text();
+      const catalog = JSON.parse(catalogText);
+      STOCKS = catalog.stocks;
+      stockById = Object.fromEntries(STOCKS.map(s => [s.id, s]));
+
+      const count = HalideWasm.initCatalog(catalogText);
+      document.getElementById('engineBadge').textContent = `Kotlin/Wasm Ready · ${count} Stocks`;
+      document.getElementById('engineBadge').classList.replace('text-amber-300', 'text-emerald-300');
+
+      const sel = document.getElementById('stockSelect');
+      STOCKS.forEach(s => {
+        const opt = document.createElement('option');
+        opt.value = s.id;
+        opt.textContent = `${s.displayName} (ISO ${s.isoRating})`;
+        sel.appendChild(opt);
+      });
+
+      syncControlsFromRecipe(defaultRecipe());
+
+      // File inputs & Drag/Drop
+      document.getElementById('fileInput').addEventListener('change', e => {
+        if (e.target.files.length) handleFiles(e.target.files);
+        e.target.value = '';
+      });
+      const dz = document.getElementById('dropZone');
+      ['dragover', 'dragenter'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('border-[var(--accent)]'); }));
+      ['dragleave', 'drop'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('border-[var(--accent)]'); }));
+      dz.addEventListener('drop', e => { if (e.dataTransfer.files.length) handleFiles(e.dataTransfer.files); });
+
+      // Load Sample X-T4 frame from showcase
+      document.getElementById('loadSampleBtn').onclick = async () => {
+        setBusy(true, 'Loading sample Fujifilm X-T4 negative…');
+        const r = await fetch('../showcase/00_raw_linear.jpg');
+        const blob = await r.blob();
+        photos.push({
+          name: 'XT4_Sample_Linear.jpg',
+          ext: 'jpg',
+          blob,
+          bytes: null,
+          recipe: defaultRecipe(),
+          width: 0, height: 0, cameraModel: 'Fujifilm X-T4 (Sample)', decodedKind: '', thumbUrl: null, rawRgba: null,
+        });
+        await selectPhoto(photos.length - 1);
+      };
+
+      document.getElementById('syncRecipeBtn').onclick = () => {
+        if (activePhotoIdx < 0) return;
+        const src = photos[activePhotoIdx].recipe;
+        photos.forEach((p, i) => { if (i !== activePhotoIdx) p.recipe = { ...src }; });
+        renderFilmstrip();
+        document.getElementById('statusLeft').textContent = `Synced recipe to all ${photos.length} negatives`;
+      };
+
+      // Controls bindings
+      const updateRecipe = (fn) => {
+        if (activePhotoIdx < 0) return;
+        fn(photos[activePhotoIdx].recipe);
+        syncControlsFromRecipe(photos[activePhotoIdx].recipe);
+        renderFilmstrip();
+        scheduleRender();
+      };
+
+      sel.addEventListener('change', e => updateRecipe(r => r.stockId = e.target.value));
+      document.getElementById('filterSelect').addEventListener('change', e => updateRecipe(r => r.opticalFilter = e.target.value));
+      document.getElementById('formatSelect').addEventListener('change', e => updateRecipe(r => r.filmFormat = e.target.value));
+      document.getElementById('slEv').addEventListener('input', e => updateRecipe(r => r.exposureEv = parseFloat(e.target.value)));
+      document.getElementById('slPush').addEventListener('input', e => updateRecipe(r => r.pushPullStops = parseFloat(e.target.value)));
+      document.getElementById('slHal').addEventListener('input', e => updateRecipe(r => r.halationStrength = parseFloat(e.target.value) / 100));
+      document.getElementById('slGrain').addEventListener('input', e => updateRecipe(r => r.grainIntensity = parseFloat(e.target.value) / 100));
+      document.getElementById('slDensity').addEventListener('input', e => updateRecipe(r => r.scanDensity = parseFloat(e.target.value)));
+      document.getElementById('slContrast').addEventListener('input', e => updateRecipe(r => r.scanContrast = parseFloat(e.target.value)));
+      document.getElementById('slWarmth').addEventListener('input', e => updateRecipe(r => r.scanWarmth = parseFloat(e.target.value)));
+      document.getElementById('slTint').addEventListener('input', e => updateRecipe(r => r.scanTint = parseFloat(e.target.value)));
+
+      document.querySelectorAll('.crystal-btn').forEach(b => b.onclick = () => updateRecipe(r => r.crystalOverride = b.dataset.crystal));
+      document.querySelectorAll('.crop-btn').forEach(b => b.onclick = () => updateRecipe(r => r.aspectCrop = b.dataset.crop));
+      document.getElementById('resetRecipeBtn').onclick = () => {
+        if (activePhotoIdx < 0) return;
+        const keepStock = photos[activePhotoIdx].recipe.stockId;
+        photos[activePhotoIdx].recipe = { ...defaultRecipe(), stockId: keepStock };
+        syncControlsFromRecipe(photos[activePhotoIdx].recipe);
+        scheduleRender();
+      };
+
+      // Viewport tools
+      document.getElementById('rawCompareBtn').onclick = () => {
+        showRawCompare = !showRawCompare;
+        document.getElementById('rawCompareBtn').classList.toggle('bg-[var(--accent)]', showRawCompare);
+        document.getElementById('rawCompareBtn').classList.toggle('text-[var(--accent-fg)]', showRawCompare);
+        renderActiveNow();
+      };
+      document.getElementById('clipOverlayBtn').onclick = () => {
+        showClipping = !showClipping;
+        document.getElementById('clipOverlayBtn').classList.toggle('bg-[var(--accent)]', showClipping);
+        document.getElementById('clipOverlayBtn').classList.toggle('text-[var(--accent-fg)]', showClipping);
+        renderActiveNow();
+      };
+      document.getElementById('microToggleBtn').onclick = () => {
+        microOpen = !microOpen;
+        document.getElementById('microPanel').classList.toggle('hidden', !microOpen);
+        if (microOpen) renderMicroscopeNow();
+      };
+      document.getElementById('closeMicroBtn').onclick = () => {
+        microOpen = false;
+        document.getElementById('microPanel').classList.add('hidden');
+      };
+      document.querySelectorAll('.mc-ch-btn').forEach(b => {
+        b.onclick = () => {
+          microChannel = b.dataset.ch;
+          document.querySelectorAll('.mc-ch-btn').forEach(x => {
+            const on = x.dataset.ch === microChannel;
+            x.classList.toggle('bg-[var(--accent)]', on);
+            x.classList.toggle('text-[var(--accent-fg)]', on);
+            x.classList.toggle('bg-[var(--card)]', !on);
+          });
+          renderMicroscopeNow();
+        };
+      });
+      document.getElementById('mainCanvas').addEventListener('click', e => {
+        const rect = e.target.getBoundingClientRect();
+        microNormX = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+        microNormY = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+        if (!microOpen) {
+          microOpen = true;
+          document.getElementById('microPanel').classList.remove('hidden');
+        }
+        renderMicroscopeNow();
+      });
+
+      document.querySelectorAll('.zoom-btn').forEach(b => {
+        b.onclick = () => {
+          zoomLevel = parseInt(b.dataset.zoom, 10);
+          document.querySelectorAll('.zoom-btn').forEach(x => {
+            const on = parseInt(x.dataset.zoom, 10) === zoomLevel;
+            x.className = `zoom-btn px-2 py-1 cursor-pointer ${on ? 'bg-[var(--accent)] text-[var(--accent-fg)] font-semibold' : 'text-[var(--muted)]'}`;
+          });
+          applyZoom();
+        };
+      });
+
+      // Exports
+      document.getElementById('exportJpgBtn').onclick = () => {
+        if (activePhotoIdx < 0) return;
+        const p = photos[activePhotoIdx];
+        const base = p.name.replace(/\.[^.]+$/, '');
+        const a = document.createElement('a');
+        a.download = `${base}_${p.recipe.stockId.toLowerCase()}.jpg`;
+        a.href = document.getElementById('mainCanvas').toDataURL('image/jpeg', 0.95);
+        a.click();
+      };
+      document.getElementById('exportTiffBtn').onclick = () => {
+        if (activePhotoIdx < 0) return;
+        const p = photos[activePhotoIdx];
+        const base = p.name.replace(/\.[^.]+$/, '');
+        setBusy(true, 'Encoding 16-bit sRGB TIFF in Kotlin/Wasm…');
+        setTimeout(() => {
+          try {
+            const bytes = HalideWasm.exportLastAsTiff16();
+            const blob = new Blob([bytes], { type: 'image/tiff' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.download = `${base}_${p.recipe.stockId.toLowerCase()}_16bit.tiff`;
+            a.href = url;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(url), 5000);
+          } finally {
+            setBusy(false);
+          }
+        }, 20);
+      };
+    }
+
+    boot().catch(err => {
+      document.getElementById('engineBadge').textContent = 'Wasm Load Error';
+      document.getElementById('statusLeft').textContent = String(err);
+      console.error(err);
+    });
+  </script>
+</body>
+</html>
