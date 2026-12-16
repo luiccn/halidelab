@@ -1,0 +1,43 @@
+# HalideLab
+
+**Physics-based silver halide film camera & darkroom for Android** (Kotlin · Jetpack Compose · Camera2 RAW DNG).
+
+Starts from linear 12/14-bit RAW negatives (`DNG`) and simulates the optical and chemical physics of analog film on-device: spectral emulsion sensitivity, remjet-less red/amber halation backscatter, 3-population silver halide crystal development, Eberhard edge micro-contrast, Hurter & Driffield (H&D) sensitometric characteristic curves, and virtual film scanning.
+
+> **[Explore the Interactive Physics Engine Guide (GitHub Pages)](https://luiccn.github.io/halidelab/)** — live 10-stock browser simulator, remjet-less halation cross-section, H&D curve plotter, and silver halide grain microscope.
+
+---
+
+## Features
+
+- **10 Physically Modeled Film Stocks** across 4 emulsion families:
+  - **Cinema (No Remjet):** `Liminal 640T` (3200K tungsten + crimson halation), `Impossible 640T` (pushed +1.5 high-halation tungsten)
+  - **Color Negative:** `Kodak Portra 400` (fine T-grain, wide pastel portrait latitude), `Kodak Gold 200` (warm sunlit honey-amber), `Fuji Superia 400` (4th cyan-green layer)
+  - **Slide Reversal (E-6):** `Fujichrome Velvia 50` (ISO 50 hyper-chroma landscape slide), `Ektachrome E100` (crisp cool-neutral slide)
+  - **Black & White Silver Gelatin:** `Kodak Tri-X 400` (gritty cubic grain + warm fiber tone), `Ilford HP5 Plus` (wide-latitude documentary silver), `Technoir BW` (ISO 800 selenium-cooled cinema monochrome)
+- **Native Camera2 RAW (DNG) Capture & Multi-Lens Zoom:**
+  - Discovers rear logical multi-cameras & physical sub-lenses (`0.6×` ultrawide, `1×` main, `2×`, `3.2×` telephoto, `5×`) with 35mm-equivalent focal lengths, pinch-to-zoom, tap-to-focus & spot metering, long-press AE/AF lock, Auto EV wheel, and Manual ISO + Shutter Speed.
+- **Bring Your Own Negatives & Light Table:**
+  - Import `.dng` / RAW or standard photographs from Photos/Files; built-in 14-bit HDR synthetic neon street test negative (`TEST RAW`).
+  - Keep originals alongside developed photographs, press-and-hold to compare linear RAW vs. developed film.
+- **Background Darkroom Queue:**
+  - Keep shooting while frames progressively develop strip-by-strip; tap a developing frame for **Fast Develop**, check ETA, pause/resume queue, and resume automatically across app restarts.
+- **Interactive Grain Microscope (`4×`–`24×`):**
+  - Explore simulated silver halide crystals & CMY dye clouds up close across highlights, midtones, and shadows with live Zone / grain diameter (`μm`) / density telemetry and dye-layer channel inspection.
+- **Non-Destructive Editing & Pro Exports:**
+  - Edit exposure EV, film stock, scan density, contrast, warmth, tint, halation, and grain—re-develop in place or **Develop New Copy**.
+  - Export full-resolution **JPEG**, **Share**, uncompressed **32-bit IEEE 754 float TIFF**, or untouched **original RAW (.dng)**.
+
+## Building
+
+Requires **JDK 17** and **Android SDK Platform 36** (`minSdk = 29`).
+
+```bash
+./gradlew assembleDebug testDebugUnitTest
+```
+
+Install onto a connected Android device via ADB:
+
+```bash
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```

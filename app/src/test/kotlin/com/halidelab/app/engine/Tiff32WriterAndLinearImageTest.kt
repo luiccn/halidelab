@@ -1,0 +1,69 @@
+package com.halidelab.app.engine
+
+import com.halidelab.app.model.FilmStock
+import com.halidelab.app.model.StockCategory
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+
+class Tiff32WriterAndLinearImageTest {
+
+  @Test
+  fun allFilmStocksCoverExpectedFamiliesAndValidPhysics() {
+    assertEquals(10, FilmStock.entries.size)
+    assertTrue(FilmStock.entries.any { it == FilmStock.KODAK_PORTRA_400 })
+    assertTrue(FilmStock.entries.any { it == FilmStock.FUJI_VELVIA_50 })
+    assertTrue(FilmStock.entries.any { it == FilmStock.KODAK_TRIX_400 })
+    assertTrue(FilmStock.entries.any { it == FilmStock.ILFORD_HP5_400 })
+    StockCategory.entries.forEach { cat ->
+      assertTrue("Category $cat should have stocks", FilmStock.entries.any { it.category == cat })
+    }
+    FilmStock.entries.forEach { stock ->
+      assertTrue(stock.baseGamma > 0.5f)
+      assertTrue(stock.grainScale > 0.2f)
+    }
+  }
+
+  @Test
+  fun syntheticNeonNegativePreservesHdrHeadroom() {
+    val img = LinearImage.createSyntheticNeonNegative(120, 160)
+    assertEquals(120, img.width)
+    assertEquals(160, img.height)
+    assertTrue(img.isRaw)
+    val maxVal = img.rgb.maxOrNull() ?: 0f
+    // Specular lamps & neon tubes should exceed 1.5 linear radiance to trigger halation
+    assertTrue("Expected HDR specular > 1.5, got $maxVal", maxVal > 1.5f)
+  }
+
+  @Test
+  fun tiff32WriterProducesValidIeeeFloat32HeaderAndPixels() {
+    val rgb = floatArrayOf(
+      0.5f, 0.25f, 0.125f,
+      1.5f, 0.75f, 0.0f,
+      0.0f, 1.0f, 2.0f,
+      0.18f, 0.18f, 0.18f,
+    )
+    val img = LinearImage(2, 2, rgb)
+    val tmp = File.createTempFile("halide_test_", ".tiff")
+    try {
+      Tiff32Writer.writeFloat32Tiff(img, tmp)
+      val bytes = tmp.readBytes()
+      // Header 'II', magic 42
+      assertEquals('I'.code.toByte(), bytes[0])
+      assertEquals('I'.code.toByte(), bytes[1])
+      val bb = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+      assertEquals(42.toShort(), bb.getShort(2))
+      // Total file size >= header + 2*2*3*4 bytes
+      assertTrue(bytes.size >= 200 + 48)
+      // Check first float pixel at offset 200
+      assertEquals(0.5f, bb.getFloat(200), 1e-6f)
+      assertEquals(0.25f, bb.getFloat(204), 1e-6f)
+      assertEquals(0.125f, bb.getFloat(208), 1e-6f)
+    } finally {
+      tmp.delete()
+    }
+  }
+}

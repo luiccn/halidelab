@@ -1,0 +1,1294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HalideLab — Physics-Based Silver Halide Film Engine</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --background: #09090B;
+      --card: #131317;
+      --border: #2B2B33;
+      --foreground: #F2EDE4;
+      --muted-foreground: #A8A39B;
+      --code-foreground: #F4B860;
+      --primary: #EB8A3E;
+      --primary-foreground: #09090B;
+      --error: #D9463E;
+      --chart-1: #EB8A3E;
+      --chart-2: #5AA8B8;
+      --chart-3: #A78BFA;
+    }
+    :root.light {
+      --background: #F5F4F0;
+      --card: #FFFFFF;
+      --border: #E2DFD7;
+      --foreground: #18181B;
+      --muted-foreground: #52525B;
+      --code-foreground: #B45309;
+      --primary: #D97706;
+      --primary-foreground: #FFFFFF;
+      --error: #DC2626;
+      --chart-1: #D97706;
+      --chart-2: #0284C7;
+      --chart-3: #7C3AED;
+    }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    canvas { image-rendering: auto; }
+    input[type="range"] { accent-color: var(--primary); }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-10 space-y-8 min-w-0">
+
+    <!-- HERO HEADER -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 sm:p-8 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span class="mono text-xs uppercase tracking-widest px-2.5 py-1 rounded-md border border-[var(--border)] text-[var(--primary)] bg-[var(--background)]">
+          HalideLab · 32-Bit Linear Optical Pipeline
+        </span>
+        <div class="flex items-center gap-3">
+          <span class="mono text-xs text-[var(--muted-foreground)]">
+            SilverHalidePhysicsEngine.kt · 10 Emulsions
+          </span>
+          <button id="themeToggle" class="mono text-xs px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] cursor-pointer">
+            Light / Dark
+          </button>
+        </div>
+      </div>
+      <h1 class="text-2xl sm:text-3xl font-semibold tracking-tight text-[var(--foreground)]">
+        How the Physics-Based Film Engine Works
+      </h1>
+      <p class="text-sm sm:text-base text-[var(--muted-foreground)] leading-relaxed max-w-3xl">
+        Instead of applying a static color LUT or digital noise overlay to an 8-bit JPEG, HalideLab starts from
+        <strong class="text-[var(--foreground)]">scene-referred 32-bit floating-point linear light</strong> (preserving specular highlights well above <span class="mono">1.0</span>) and simulates the four physical stages of analog photography:
+        <em>optical exposure &amp; spectral sensitivity</em>, <em>remjet-less halation backscatter</em>, <em>multi-population silver halide crystal development</em>, and <em>virtual film scanning</em>.
+      </p>
+
+      <!-- 4-STAGE ARCHITECTURE SVG PIPELINE -->
+      <div class="w-full overflow-x-auto pt-2">
+        <svg viewBox="0 0 880 156" class="w-full min-w-[660px] h-auto" role="img" aria-label="4-stage film physics pipeline">
+          <defs>
+            <marker id="arrowHead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor" class="text-[var(--muted-foreground)]" />
+            </marker>
+          </defs>
+
+          <!-- Stage 0: RAW Sensor -->
+          <a href="#lab-sandbox">
+            <rect x="8" y="24" width="142" height="106" rx="12" fill="var(--background)" stroke="var(--border)" stroke-width="1.5" />
+            <text x="22" y="47" font-size="12" font-weight="600" class="mono" fill="var(--muted-foreground)">INPUT</text>
+            <text x="22" y="68" font-size="13" font-weight="600" fill="var(--foreground)">Linear RAW</text>
+            <text x="22" y="88" font-size="12" fill="var(--muted-foreground)">12/14-bit DNG</text>
+            <text x="22" y="106" font-size="12" fill="var(--muted-foreground)">HDR E &gt; 1.0</text>
+          </a>
+          <line x1="150" y1="77" x2="178" y2="77" stroke="var(--muted-foreground)" stroke-width="1.5" marker-end="url(#arrowHead)" />
+
+          <!-- Stage 1 -->
+          <a href="#lab-sandbox">
+            <rect x="184" y="24" width="154" height="106" rx="12" fill="var(--background)" stroke="var(--chart-1)" stroke-width="1.5" />
+            <text x="198" y="47" font-size="12" font-weight="600" class="mono" fill="var(--chart-1)">STAGE 1 · 0–18%</text>
+            <text x="198" y="68" font-size="13" font-weight="600" fill="var(--foreground)">Spectral Expose</text>
+            <text x="198" y="88" font-size="12" fill="var(--muted-foreground)">EV gain 2^ev</text>
+            <text x="198" y="106" font-size="12" fill="var(--muted-foreground)">3×3 Emulsion Mat</text>
+          </a>
+          <line x1="338" y1="77" x2="366" y2="77" stroke="var(--muted-foreground)" stroke-width="1.5" marker-end="url(#arrowHead)" />
+
+          <!-- Stage 2 -->
+          <a href="#lab-halation">
+            <rect x="372" y="24" width="154" height="106" rx="12" fill="var(--background)" stroke="var(--error)" stroke-width="1.5" />
+            <text x="386" y="47" font-size="12" font-weight="600" class="mono" fill="var(--error)">STAGE 2 · 18–40%</text>
+            <text x="386" y="68" font-size="13" font-weight="600" fill="var(--foreground)">Halation Scatter</text>
+            <text x="386" y="88" font-size="12" fill="var(--muted-foreground)">Base bounce PSF</text>
+            <text x="386" y="106" font-size="12" fill="var(--muted-foreground)">Red/Amber bleed</text>
+          </a>
+          <line x1="526" y1="77" x2="554" y2="77" stroke="var(--muted-foreground)" stroke-width="1.5" marker-end="url(#arrowHead)" />
+
+          <!-- Stage 3 -->
+          <a href="#lab-grain">
+            <rect x="560" y="24" width="154" height="106" rx="12" fill="var(--background)" stroke="var(--chart-2)" stroke-width="1.5" />
+            <text x="574" y="47" font-size="12" font-weight="600" class="mono" fill="var(--chart-2)">STAGE 3 · 40–88%</text>
+            <text x="574" y="68" font-size="13" font-weight="600" fill="var(--foreground)">AgX &amp; H&amp;D Curve</text>
+            <text x="574" y="88" font-size="12" fill="var(--muted-foreground)">3 Crystal Classes</text>
+            <text x="574" y="106" font-size="12" fill="var(--muted-foreground)">Eberhard + S-Curve</text>
+          </a>
+          <line x1="714" y1="77" x2="742" y2="77" stroke="var(--muted-foreground)" stroke-width="1.5" marker-end="url(#arrowHead)" />
+
+          <!-- Stage 4 -->
+          <a href="#lab-hd">
+            <rect x="748" y="24" width="124" height="106" rx="12" fill="var(--background)" stroke="var(--chart-3)" stroke-width="1.5" />
+            <text x="762" y="47" font-size="12" font-weight="600" class="mono" fill="var(--chart-3)">STAGE 4</text>
+            <text x="762" y="68" font-size="13" font-weight="600" fill="var(--foreground)">Film Scanner</text>
+            <text x="762" y="88" font-size="12" fill="var(--muted-foreground)">CMY Matrix</text>
+            <text x="762" y="106" font-size="12" fill="var(--muted-foreground)">JPEG / 32f TIFF</text>
+          </a>
+        </svg>
+      </div>
+    </header>
+
+    <!-- ================================================================ -->
+    <!-- INTERACTIVE LAB 1: LIVE 10-STOCK FILM EMULSION SANDBOX           -->
+    <!-- ================================================================ -->
+    <section id="lab-sandbox" class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 sm:p-6 space-y-5">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <span class="mono text-xs uppercase tracking-wider text-[var(--primary)]">Interactive Simulator · Real Engine Math</span>
+          <h2 class="text-xl font-semibold mt-0.5">Live Film Emulsion Sandbox</h2>
+          <p class="text-sm text-[var(--muted-foreground)] mt-1">
+            Running the exact JavaScript port of HalideLab’s 32-bit float pipeline in your browser. Switch film stocks, drag the before/after wipe, and push exposure, halation, or silver grain.
+          </p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button data-scene="neon" class="scene-btn mono text-xs px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--primary)] text-[var(--primary-foreground)]">Neon Night HDR</button>
+          <button data-scene="sunset" class="scene-btn mono text-xs px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]">Golden Portrait &amp; Sky</button>
+          <button data-scene="forest" class="scene-btn mono text-xs px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]">Emerald Landscape</button>
+        </div>
+      </div>
+
+      <!-- Film Stock Pills -->
+      <div id="stockPills" class="flex gap-2 overflow-x-auto pb-1 whitespace-nowrap"></div>
+
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
+        <!-- Live Canvas Viewport -->
+        <div class="md:col-span-7 space-y-3 min-w-0">
+          <div class="relative rounded-xl overflow-hidden border border-[var(--border)] bg-black">
+            <canvas id="sandboxCanvas" width="480" height="340" class="w-full h-auto block"></canvas>
+            <div class="absolute top-2.5 left-2.5 mono text-xs px-2 py-0.5 rounded bg-black/70 text-white">
+              LINEAR RAW
+            </div>
+            <div id="sandboxBadge" class="absolute top-2.5 right-2.5 mono text-xs px-2 py-0.5 rounded bg-black/75 text-amber-300">
+              LIMINAL 640T
+            </div>
+          </div>
+          <div class="flex items-center gap-3 text-xs">
+            <span class="mono text-[var(--muted-foreground)] whitespace-nowrap">RAW / FILM WIPE</span>
+            <input id="wipeSlider" type="range" min="0" max="100" value="28" class="w-full" />
+            <span id="wipeVal" class="mono tabular-nums text-[var(--foreground)] w-10 text-right">28%</span>
+          </div>
+        </div>
+
+        <!-- Controls & Stock Telemetry -->
+        <div class="md:col-span-5 space-y-4 min-w-0">
+          <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-4 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <h3 id="stockTitle" class="font-semibold text-base text-[var(--foreground)]">Liminal 640T</h3>
+              <span id="stockIso" class="mono text-xs px-2 py-0.5 rounded border border-[var(--border)] text-[var(--primary)]">ISO 640</span>
+            </div>
+            <p id="stockBalance" class="mono text-xs text-[var(--muted-foreground)]">3200K TUNGSTEN · NO REMJET</p>
+            <p id="stockDesc" class="text-xs text-[var(--muted-foreground)] leading-relaxed"></p>
+            <div class="grid grid-cols-3 gap-2 pt-2 border-t border-[var(--border)] text-xs">
+              <div>
+                <div class="mono text-[var(--muted-foreground)]">GAMMA</div>
+                <div id="statGamma" class="mono font-semibold text-[var(--foreground)]">1.06</div>
+              </div>
+              <div>
+                <div class="mono text-[var(--muted-foreground)]">HALATION</div>
+                <div id="statHalation" class="mono font-semibold text-[var(--foreground)]">1.05×</div>
+              </div>
+              <div>
+                <div class="mono text-[var(--muted-foreground)]">GRAIN</div>
+                <div id="statGrain" class="mono font-semibold text-[var(--foreground)]">1.00×</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-4 space-y-3 text-xs">
+            <div>
+              <div class="flex justify-between mb-1">
+                <span class="text-[var(--muted-foreground)]">Exposure Push / Pull (2^EV)</span>
+                <span id="evReadout" class="mono tabular-nums font-medium">0.0 EV</span>
+              </div>
+              <input id="evSlider" type="range" min="-2.0" max="2.0" step="0.1" value="0" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between mb-1">
+                <span class="text-[var(--muted-foreground)]">Remjet-Less Halation Scatter</span>
+                <span id="halReadout" class="mono tabular-nums font-medium">100%</span>
+              </div>
+              <input id="halSlider" type="range" min="0" max="180" step="5" value="100" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between mb-1">
+                <span class="text-[var(--muted-foreground)]">Silver Halide Grain Amplitude</span>
+                <span id="grainReadout" class="mono tabular-nums font-medium">100%</span>
+              </div>
+              <input id="grainSlider" type="range" min="0" max="180" step="5" value="100" class="w-full" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- INTERACTIVE LAB 2: REMJET-LESS HALATION PHYSICS CROSS-SECTION    -->
+    <!-- ================================================================ -->
+    <section id="lab-halation" class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 sm:p-6 space-y-5">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <span class="mono text-xs uppercase tracking-wider text-[var(--error)]">Stage 2 · Optical Scattering Physics</span>
+          <h2 class="text-xl font-semibold mt-0.5">Why Cinema Film Without Remjet Glows Red (Halation)</h2>
+          <p class="text-sm text-[var(--muted-foreground)] mt-1 max-w-3xl">
+            Motion-picture stocks like Kodak Vision3 normally have an opaque black carbon backing (<strong class="text-[var(--foreground)]">remjet</strong>) that absorbs stray light. When remjet is removed (as in CineStill 800T / Liminal 640T), intense specular light (<span class="mono">E &gt; threshold</span>) passes straight through all three emulsion layers, reflects off the clear acetate base, and bounces back into the <strong class="text-[var(--foreground)]">bottom red-sensitive emulsion layer</strong>—producing that unmistakable fiery crimson-amber halo.
+          </p>
+        </div>
+        <div class="flex gap-2">
+          <button id="remjetOffBtn" class="mono text-xs px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--error)] text-white">No Remjet (640T)</button>
+          <button id="remjetOnBtn" class="mono text-xs px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]">With Remjet / Portra</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
+        <div class="md:col-span-7 min-w-0">
+          <canvas id="halationCrossCanvas" width="560" height="310" class="w-full h-auto rounded-xl border border-[var(--border)] block"></canvas>
+        </div>
+        <div class="md:col-span-5 space-y-4 min-w-0 text-xs">
+          <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-4 space-y-3">
+            <div>
+              <div class="flex justify-between mb-1">
+                <span class="text-[var(--muted-foreground)]">Specular Highlight Radiance</span>
+                <span id="lampEnergyReadout" class="mono font-semibold text-[var(--foreground)]">3.4× linear</span>
+              </div>
+              <input id="lampEnergySlider" type="range" min="0.4" max="4.5" step="0.1" value="3.4" class="w-full" />
+            </div>
+            <div class="pt-2 border-t border-[var(--border)] space-y-2 leading-relaxed text-[var(--muted-foreground)]">
+              <p><strong class="text-[var(--foreground)]">1. Threshold Extraction:</strong> Only optical energy above <span class="mono">halationThreshold</span> (<span class="mono">0.72</span> on Liminal 640T, <span class="mono">0.58</span> on Impossible 640T) penetrates to the film base.</p>
+              <p><strong class="text-[var(--foreground)]">2. Dual-Scale Scattering PSF:</strong> HalideLab convolves excess energy with two resolution-proportional separable exponential kernels: a tight <strong class="text-[var(--foreground)]">core glow</strong> (<span class="mono">0.72×</span>) + a wide <strong class="text-[var(--foreground)]">diffuse halo</strong> (<span class="mono">0.58×</span>) in <span class="mono">O(N)</span> sliding-window time.</p>
+              <p><strong class="text-[var(--foreground)]">3. Red-Layer Backscatter:</strong> Reflected energy re-exposes <span class="mono">+1.45× R</span>, <span class="mono">+0.26× G</span> (amber inner fringe), and <span class="mono">+0.04× B</span> <em>before</em> the H&amp;D curve—so halation naturally rolls off softly like real light instead of clipping.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- INTERACTIVE LAB 3: HURTER & DRIFFIELD (H&D) SENSITOMETRIC CURVES -->
+    <!-- ================================================================ -->
+    <section id="lab-hd" class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 sm:p-6 space-y-5">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <span class="mono text-xs uppercase tracking-wider text-[var(--chart-3)]">Stage 3 &amp; 4 · Sensitometry</span>
+          <h2 class="text-xl font-semibold mt-0.5">Hurter &amp; Driffield (H&amp;D) Characteristic Curves</h2>
+          <p class="text-sm text-[var(--muted-foreground)] mt-1 max-w-3xl">
+            Digital sensors are linear until they hard-clip to white. Real silver halide film responds logarithmically to light (<span class="mono">log₁₀(E)</span>) along an S-shaped <strong class="text-[var(--foreground)]">H&amp;D curve</strong>: a gentle <em>shadow toe</em>, a linear <em>midtone gamma</em>, and a smooth <em>highlight shoulder</em>. Slight per-channel differences between R, G, and B create each stock’s unmistakable color crossover.
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <label class="flex items-center gap-1.5">
+            <span class="mono text-[var(--muted-foreground)]">PRIMARY</span>
+            <select id="hdPrimary" class="mono rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] px-2.5 py-1.5"></select>
+          </label>
+          <label class="flex items-center gap-1.5">
+            <span class="mono text-[var(--muted-foreground)]">COMPARE</span>
+            <select id="hdCompare" class="mono rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] px-2.5 py-1.5"></select>
+          </label>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
+        <div class="md:col-span-8 min-w-0">
+          <canvas id="hdCurveCanvas" width="640" height="320" class="w-full h-auto rounded-xl border border-[var(--border)] block"></canvas>
+        </div>
+        <div class="md:col-span-4 space-y-3 min-w-0 text-xs">
+          <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-4 space-y-2.5">
+            <div class="mono text-[var(--primary)] font-semibold">EQUATION IN ENGINE</div>
+            <div class="mono text-xs p-2.5 rounded-lg bg-[var(--card)] border border-[var(--border)] text-[var(--code-foreground)] overflow-x-auto">
+              x = (log₁₀(E + 0.008) + 0.62) · γ · 2.15<br/>
+              D(E) = (1 / (1 + e⁻ˣ))^(1 + 0.45·toe)
+            </div>
+            <div class="space-y-1.5 text-[var(--muted-foreground)] leading-relaxed pt-1">
+              <p><strong class="text-[var(--foreground)]">Portra 400 (γ = 0.90):</strong> Gentle slope + high shoulder = huge portrait latitude; bright skin &amp; sunlit skies stay pastel instead of clipping.</p>
+              <p><strong class="text-[var(--foreground)]">Velvia 50 (γ = 1.32):</strong> Steep E-6 slide reversal curve with deep toe = velvety blacks and punchy jewel-toned midtones.</p>
+              <p><strong class="text-[var(--foreground)]">Tri-X 400 vs HP5+:</strong> Tri-X bites harder (<span class="mono">γ = 1.26</span>, stronger Eberhard edge acutance) while HP5+ keeps open documentary shadows (<span class="mono">γ = 0.98</span>).</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- INTERACTIVE LAB 4: 3-POPULATION SILVER HALIDE CRYSTAL MICROSCOPE -->
+    <!-- ================================================================ -->
+    <section id="lab-grain" class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 sm:p-6 space-y-5">
+      <div>
+        <span class="mono text-xs uppercase tracking-wider text-[var(--chart-2)]">Stage 3 · Silver Halide Grain &amp; Microscope</span>
+        <h2 class="text-xl font-semibold mt-0.5">3-Population AgX Crystal Physics &amp; Live Grain Microscope</h2>
+        <p class="text-sm text-[var(--muted-foreground)] mt-1 max-w-3xl">
+          Real film doesn’t add uniform digital noise—its grain structure physically transforms with brightness. HalideLab models <strong class="text-[var(--foreground)]">three silver halide crystal sensitivity classes</strong> governed by Poisson photon-capture probability <span class="mono">P(E) = 1 − e^(−k·E)</span> and binomial development variance <span class="mono">σ ∝ √(P(1−P))</span>, plus <strong class="text-[var(--foreground)]">Eberhard adjacency micro-contrast</strong> from local developer exhaustion along edges.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
+        <!-- Crystal Probability Plot -->
+        <div class="md:col-span-7 space-y-3 min-w-0">
+          <canvas id="crystalPlotCanvas" width="540" height="270" class="w-full h-auto rounded-xl border border-[var(--border)] block"></canvas>
+          <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3.5 space-y-2 text-xs">
+            <div class="flex justify-between items-center">
+              <span class="mono text-[var(--muted-foreground)]">INSPECT EXPOSURE ZONE</span>
+              <span id="zoneReadout" class="mono font-semibold text-[var(--primary)]">MIDTONE · Zone V (E = 0.18)</span>
+            </div>
+            <input id="zoneSlider" type="range" min="0.01" max="1.60" step="0.01" value="0.18" class="w-full" />
+            <div class="flex justify-between mono text-xs text-[var(--muted-foreground)]">
+              <span>Shadow (Zone II)</span>
+              <span>Midtone (Zone V)</span>
+              <span>Specular (Zone IX)</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Microscopic Crystal Loupe -->
+        <div class="md:col-span-5 space-y-3 min-w-0">
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span class="mono text-[var(--muted-foreground)]">LIVE 16× MICROSCOPE LOUPE</span>
+            <select id="microStock" class="mono rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] px-2 py-1"></select>
+          </div>
+          <canvas id="microCanvas" width="260" height="220" class="w-full h-auto rounded-xl border border-[var(--border)] block bg-black"></canvas>
+          <div class="grid grid-cols-3 gap-2 rounded-xl border border-[var(--border)] bg-[var(--background)] p-3 text-xs">
+            <div>
+              <div class="mono text-[var(--muted-foreground)]">AgX DENSITY</div>
+              <div id="microDensity" class="mono font-semibold text-[var(--foreground)]">48%</div>
+            </div>
+            <div>
+              <div class="mono text-[var(--muted-foreground)]">MEAN GRAIN</div>
+              <div id="microMicrons" class="mono font-semibold text-[var(--foreground)]">1.21 μm</div>
+            </div>
+            <div>
+              <div class="mono text-[var(--muted-foreground)]">DOMINANT</div>
+              <div id="microDominant" class="mono font-semibold text-[var(--primary)]">Medium</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- COMPLETE 10-STOCK EMULSION REFERENCE MATRIX                      -->
+    <!-- ================================================================ -->
+    <section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 sm:p-6 space-y-4">
+      <div>
+        <span class="mono text-xs uppercase tracking-wider text-[var(--primary)]">Emulsion Reference</span>
+        <h2 class="text-xl font-semibold mt-0.5">All 10 HalideLab Film Stocks Compared</h2>
+      </div>
+      <div class="w-full overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs min-w-[700px]">
+          <thead>
+            <tr class="border-b border-[var(--border)] mono text-[var(--muted-foreground)]">
+              <th class="py-2.5 pr-3">Film Stock</th>
+              <th class="py-2.5 px-2">Family</th>
+              <th class="py-2.5 px-2">ISO</th>
+              <th class="py-2.5 px-2">Gamma (γ)</th>
+              <th class="py-2.5 px-2">Grain / Clump</th>
+              <th class="py-2.5 px-2">Halation</th>
+              <th class="py-2.5 px-2">Acutance</th>
+              <th class="py-2.5 pl-2">Chroma / Signature</th>
+            </tr>
+          </thead>
+          <tbody id="stockTableBody" class="divide-y divide-[var(--border)]"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer class="text-center text-xs text-[var(--muted-foreground)] pb-4">
+      HalideLab Physics Architecture · Scene-Referred 32-Bit Linear Float → Malvar-He-Cutler DNG → Silver Halide Emulsion → 32-Bit IEEE 754 TIFF &amp; JPEG
+    </footer>
+  </div>
+
+  <script>
+    // =========================================================================
+    // EXACT PORT OF HalideLab's FilmModels.kt & SilverHalidePhysicsEngine.kt
+    // =========================================================================
+    const STOCKS = [
+      {
+        id: 'LIMINAL_640T', name: 'Liminal 640T', short: '640T', family: 'Cinema', iso: 640,
+        balance: '3200K TUNGSTEN · NO REMJET', color: '#E87A45', mono: false,
+        desc: 'Tungsten-balanced cinema color negative without remjet backing. Iconic crimson halation around specular highlights with cool teal shadows.',
+        halThresh: 0.72, halInt: 1.05, grain: 1.00, clump: 0.42, toe: 0.24, shoulder: 0.85, gamma: 1.06, sat: 1.06, adj: 0.24, floor: 0.018,
+        spec: [0.92, 0.08, 0.01,  0.03, 0.96, 0.05,  0.00, 0.06, 1.14],
+        scan: [1.12, -0.07, -0.03, -0.04, 1.06, -0.01, -0.03, 0.05, 0.97],
+        toeCh: [0.92, 1.00, 1.12], gamCh: [1.03, 1.00, 0.96],
+        sig: 'Crimson halation + teal shadows'
+      },
+      {
+        id: 'IMPOSSIBLE_640T', name: 'Impossible 640T', short: 'IMP 640T', family: 'Cinema', iso: 640,
+        balance: '3200K PUSHED +1.5 · HIGH HALATION', color: '#E0485A', mono: false,
+        desc: 'Pushed experimental tungsten cinema stock with heightened crimson-amber halation, deeper shadows, electric cyan highlights, and expressive grain.',
+        halThresh: 0.58, halInt: 1.48, grain: 1.32, clump: 0.58, toe: 0.32, shoulder: 0.78, gamma: 1.18, sat: 1.18, adj: 0.28, floor: 0.015,
+        spec: [0.95, 0.06, -0.02, 0.02, 0.94, 0.08, -0.01, 0.08, 1.24],
+        scan: [1.20, -0.11, -0.04, -0.06, 1.08, 0.02, -0.05, 0.08, 1.02],
+        toeCh: [0.88, 1.00, 1.16], gamCh: [1.06, 1.00, 0.94],
+        sig: 'Heavy halation + cyberpunk cyan/amber'
+      },
+      {
+        id: 'KODAK_PORTRA_400', name: 'Kodak Portra 400', short: 'PORTRA 400', family: 'Color Neg', iso: 400,
+        balance: '5500K DAYLIGHT · FINE T-GRAIN', color: '#E6B67A', mono: false,
+        desc: 'Legendary portrait negative with ultra-fine tabular grain, enormous highlight latitude, luminous golden-peach skin tones, and airy pastel greens.',
+        halThresh: 1.35, halInt: 0.14, grain: 0.68, clump: 0.24, toe: 0.16, shoulder: 1.18, gamma: 0.90, sat: 0.92, adj: 0.16, floor: 0.024,
+        spec: [1.04, 0.05, -0.02, 0.02, 0.97, 0.03, -0.01, 0.04, 0.94],
+        scan: [1.05, 0.02, -0.02, 0.01, 0.99, 0.01, -0.01, 0.04, 0.95],
+        toeCh: [0.96, 1.00, 1.06], gamCh: [0.98, 1.00, 0.96],
+        sig: 'Pastel latitude + peach-gold skin'
+      },
+      {
+        id: 'KODAK_GOLD_200', name: 'Kodak Gold 200', short: 'GOLD 200', family: 'Color Neg', iso: 200,
+        balance: '5500K DAYLIGHT · WARM NOSTALGIA', color: '#F2C14E', mono: false,
+        desc: 'Beloved sunlit consumer negative with rich honey-amber midtones, saturated warm reds and yellows, golden highlights, and charming medium grain.',
+        halThresh: 1.25, halInt: 0.18, grain: 0.88, clump: 0.38, toe: 0.22, shoulder: 0.96, gamma: 1.04, sat: 1.14, adj: 0.22, floor: 0.020,
+        spec: [1.08, 0.07, -0.04, 0.04, 0.98, -0.01, -0.03, 0.03, 0.90],
+        scan: [1.12, 0.02, -0.05, 0.02, 1.03, -0.03, -0.04, 0.02, 0.94],
+        toeCh: [0.90, 0.98, 1.14], gamCh: [1.04, 1.01, 0.93],
+        sig: 'Warm honey-amber + sunlit reds'
+      },
+      {
+        id: 'FUJI_SUPERIA_400', name: 'Fuji Superia 400', short: 'SUPERIA', family: 'Color Neg', iso: 400,
+        balance: '5500K DAYLIGHT · 4TH COLOR LAYER', color: '#4BB583', mono: false,
+        desc: 'Cult street negative featuring Fujifilm’s 4th cyan-green layer—lush emerald foliage, cool mint-magenta shadows, punchy reds, and lively grain.',
+        halThresh: 1.30, halInt: 0.16, grain: 0.94, clump: 0.40, toe: 0.26, shoulder: 0.92, gamma: 1.08, sat: 1.12, adj: 0.26, floor: 0.017,
+        spec: [1.02, -0.02, 0.03, -0.02, 1.07, 0.04, 0.01, 0.04, 1.02],
+        scan: [1.08, -0.04, 0.02, -0.03, 1.09, -0.01, 0.01, 0.03, 1.01],
+        toeCh: [1.06, 0.92, 1.04], gamCh: [1.01, 1.04, 0.98],
+        sig: 'Emerald foliage + mint-cool shadows'
+      },
+      {
+        id: 'FUJI_VELVIA_50', name: 'Fujichrome Velvia 50', short: 'VELVIA 50', family: 'Slide E-6', iso: 50,
+        balance: '5500K E-6 SLIDE · HYPER CHROMA', color: '#D9539B', mono: false,
+        desc: 'Iconic landscape reversal film with razor-fine ISO 50 grain, dramatic E-6 contrast, deep velvety blacks, jewel emeralds, and rich magenta sunsets.',
+        halThresh: 1.50, halInt: 0.10, grain: 0.46, clump: 0.16, toe: 0.44, shoulder: 0.72, gamma: 1.32, sat: 1.44, adj: 0.36, floor: 0.006,
+        spec: [1.14, -0.08, 0.05, -0.06, 1.13, -0.02, 0.04, -0.05, 1.10],
+        scan: [1.24, -0.14, 0.03, -0.09, 1.20, -0.06, 0.02, -0.08, 1.16],
+        toeCh: [0.98, 0.96, 1.04], gamCh: [1.05, 1.04, 1.02],
+        sig: 'Hyper-chroma + steep E-6 S-curve'
+      },
+      {
+        id: 'KODAK_EKTACHROME_E100', name: 'Ektachrome E100', short: 'E100', family: 'Slide E-6', iso: 100,
+        balance: '5500K E-6 SLIDE · CRISP NEUTRAL', color: '#5FA8E6', mono: false,
+        desc: 'Modern daylight transparency film with virtually grainless micro-detail, cool azure skies, clean neutral whites, and crisp cinematic slide contrast.',
+        halThresh: 1.50, halInt: 0.10, grain: 0.54, clump: 0.18, toe: 0.36, shoulder: 0.80, gamma: 1.22, sat: 1.20, adj: 0.32, floor: 0.009,
+        spec: [1.04, -0.02, 0.00, -0.01, 1.02, 0.01, 0.00, 0.02, 1.08],
+        scan: [1.10, -0.05, -0.01, -0.02, 1.06, -0.02, -0.02, 0.02, 1.09],
+        toeCh: [1.02, 1.00, 0.96], gamCh: [1.01, 1.00, 1.04],
+        sig: 'Crisp azure blues + clean slide whites'
+      },
+      {
+        id: 'KODAK_TRIX_400', name: 'Kodak Tri-X 400', short: 'TRI-X 400', family: 'B&W', iso: 400,
+        balance: 'PANCHROMATIC · CLASSIC CUBIC GRAIN', color: '#E3DAC9', mono: true,
+        desc: 'The photojournalism legend. Gritty cubic silver halide grain, punchy dramatic S-curve blacks, luminous silver highlights, and fierce edge acutance.',
+        halThresh: 1.15, halInt: 0.22, grain: 1.36, clump: 0.64, toe: 0.36, shoulder: 0.82, gamma: 1.26, sat: 0, adj: 0.56, floor: 0.011,
+        pan: [0.38, 0.51, 0.11], paper: [1.018, 1.000, 0.962],
+        sig: 'Gritty cubic grain + warm fiber tone'
+      },
+      {
+        id: 'ILFORD_HP5_400', name: 'Ilford HP5 Plus', short: 'HP5+ 400', family: 'B&W', iso: 400,
+        balance: 'PANCHROMATIC · WIDE LATITUDE', color: '#AEBAC6', mono: true,
+        desc: 'Classic British documentary silver film with generous shadow and highlight latitude, creamy neutral midtones, and timeless organic grain.',
+        halThresh: 1.25, halInt: 0.16, grain: 1.06, clump: 0.44, toe: 0.18, shoulder: 1.06, gamma: 0.98, sat: 0, adj: 0.34, floor: 0.022,
+        pan: [0.31, 0.56, 0.13], paper: [1.006, 1.000, 0.990],
+        sig: 'Wide documentary latitude + neutral silver'
+      },
+      {
+        id: 'TECHNOIR_BW', name: 'Technoir BW', short: 'NOIR 800', family: 'B&W', iso: 800,
+        balance: 'ISO 800 CINEMA · SELENIUM SILVER', color: '#8FA7BD', mono: true,
+        desc: 'High-speed panchromatic cinema monochrome with tabular silver halide crystals, deep obsidian noir shadows, and selenium-cooled silver highlights.',
+        halThresh: 0.80, halInt: 0.42, grain: 1.24, clump: 0.52, toe: 0.28, shoulder: 0.88, gamma: 1.15, sat: 0, adj: 0.48, floor: 0.016,
+        pan: [0.28, 0.56, 0.16], paper: [0.968, 0.994, 1.038],
+        sig: 'Noir contrast + selenium-cool silver'
+      }
+    ];
+
+    const byId = Object.fromEntries(STOCKS.map(s => [s.id, s]));
+
+    function cssVar(name) {
+      return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || '#888';
+    }
+
+    function hdCurve(exposure, toe, shoulder, gamma) {
+      const e = Math.max(1e-5, exposure);
+      const logE = Math.log10(e + 0.008);
+      const x = (logE + 0.62) * gamma * 2.15;
+      const sig = 1 / (1 + Math.exp(-x));
+      const shaped = Math.pow(sig, 1 + toe * 0.45);
+      return Math.min(1.25, Math.max(0, shaped * (0.98 + shoulder * 0.06)));
+    }
+
+    function linToSrgbByte(v) {
+      const c = Math.min(1, Math.max(0, v));
+      const enc = c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) - 0.055;
+      return Math.min(255, Math.max(0, Math.round(enc * 255)));
+    }
+
+    function hashFloat(x, y, seed) {
+      let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(seed, 1442695041)) | 0;
+      h = Math.imul(h ^ (h >>> 13), 1274126177);
+      h = h ^ (h >>> 16);
+      return (h & 0x7fffffff) / 2147483647;
+    }
+
+    function gaussianHash(x, y, seed) {
+      return (hashFloat(x, y, seed) + hashFloat(x + 19, y - 7, seed + 101) + hashFloat(x - 13, y + 23, seed + 211) - 1.5) * 2.0;
+    }
+
+    function simCrystalNoise(x, y, seed, expVal, grainAmt, clump) {
+      if (grainAmt <= 0.001) return 0;
+      const pF = 1 - Math.exp(-expVal * 9.5);
+      const pM = 1 - Math.exp(-expVal * 2.8);
+      const pS = 1 - Math.exp(-expVal * 0.75);
+      const eF = Math.sqrt(Math.max(0, pF * (1 - pF * 0.72)));
+      const eM = Math.sqrt(Math.max(0, pM * (1 - pM * 0.62)));
+      const eS = Math.sqrt(Math.max(0, pS * (1 - pS * 0.45)));
+      const nFine = gaussianHash(x, y, seed);
+      const nMed = gaussianHash(x >> 1, y >> 1, seed + 31);
+      const nCoarse = gaussianHash(x >> 2, y >> 2, seed + 67);
+      const comb = nFine * eS * 0.55 + nMed * eM * (0.45 + clump * 0.35) + nCoarse * eF * (0.28 + clump * 0.42);
+      return Math.max(-0.62, Math.min(0.85, comb * 0.165 * grainAmt));
+    }
+
+    // =========================================================================
+    // PROCEDURAL 32-BIT LINEAR HDR TEST SCENES (FOR SANDBOX)
+    // =========================================================================
+    const W = 480, H = 340;
+    const scenes = {};
+
+    function generateScene(kind) {
+      if (scenes[kind]) return scenes[kind];
+      const rgb = new Float32Array(W * H * 3);
+      for (let y = 0; y < H; y++) {
+        const v = y / H;
+        for (let x = 0; x < W; x++) {
+          const u = x / W;
+          let r = 0, g = 0, b = 0;
+
+          if (kind === 'neon') {
+            if (v < 0.64) {
+              const t = v / 0.64;
+              r = 0.012 + 0.03 * t; g = 0.022 + 0.048 * t; b = 0.055 + 0.075 * t;
+              const col = Math.floor(u * 12);
+              const bh = [0.22, 0.35, 0.16, 0.29, 0.40][col % 5];
+              if (v > bh) {
+                r *= 0.26; g *= 0.30; b *= 0.36;
+                const wx = (u * 60) % 1, wy = (v * 52) % 1;
+                const ch = ((Math.floor(u * 60) * 73856093) ^ (Math.floor(v * 52) * 19349663)) & 255;
+                if (wx > 0.22 && wx < 0.72 && wy > 0.25 && wy < 0.7 && ch < 52) {
+                  if (ch % 3 === 0) { r += 0.38; g += 0.56; b += 0.66; }
+                  else { r += 0.95; g += 0.58; b += 0.22; }
+                }
+              }
+            } else {
+              const rt = (v - 0.64) / 0.36;
+              const rip = 0.85 + 0.15 * Math.sin(u * 85 + Math.sin(v * 40) * 2) * Math.cos(v * 120);
+              r = (0.016 + 0.026 * rt) * rip;
+              g = (0.022 + 0.030 * rt) * rip;
+              b = (0.034 + 0.038 * rt) * rip;
+            }
+            // Tungsten streetlamp (HDR > 4.0)
+            const d1 = Math.hypot((u - 0.22) * (W / H), v - 0.28);
+            if (d1 < 0.28) {
+              const core = Math.exp(-(d1 * d1) / 0.00045) * 4.4;
+              const glow = Math.exp(-(d1 * d1) / 0.012) * 0.46;
+              r += core * 1.15 + glow; g += core * 0.86 + glow * 0.65; b += core * 0.48 + glow * 0.3;
+            }
+            // Cyan neon bar
+            const dxN = Math.max(0, Math.max(0.46 - u, u - 0.78));
+            const dyN = Math.max(0, Math.max(0.46 - v, v - 0.495));
+            const dN = Math.hypot(dxN * (W / H), dyN);
+            if (dN < 0.22) {
+              const tube = Math.exp(-(dN * dN) / 0.00022) * 3.5;
+              const halo = Math.exp(-(dN * dN) / 0.007) * 0.32;
+              r += tube * 0.38 + halo * 0.10; g += tube * 1.05 + halo * 0.78; b += tube * 1.25 + halo * 0.95;
+            }
+            // Car headlights
+            for (const cx of [0.39, 0.47]) {
+              const dc = Math.hypot((u - cx) * (W / H), v - 0.66);
+              if (dc < 0.14) {
+                const hl = Math.exp(-(dc * dc) / 0.00025) * 4.6;
+                r += hl * 1.1; g += hl * 1.02; b += hl * 0.92;
+              }
+            }
+            if (v >= 0.64) {
+              const sn = 0.65 + 0.35 * Math.sin(v * 180 + u * 25);
+              const rA = Math.exp(-((u - 0.22) ** 2) / 0.005) * sn * 0.38 * (1 - (v - 0.64));
+              const rC = Math.exp(-((u - 0.62) ** 2) / 0.014) * sn * 0.30 * (1 - (v - 0.64));
+              r += rA * 1.2 + rC * 0.12; g += rA * 0.5 + rC * 0.85; b += rA * 0.22 + rC * 1.05;
+            }
+          } else if (kind === 'sunset') {
+            // Golden hour warm sky + sunlit portrait sphere + foliage
+            if (v < 0.65) {
+              const t = v / 0.65;
+              r = 0.14 + 0.58 * t * t;
+              g = 0.24 + 0.34 * t;
+              b = 0.52 - 0.28 * t;
+              // Low sun orb
+              const ds = Math.hypot((u - 0.76) * (W / H), v - 0.42);
+              const sun = Math.exp(-(ds * ds) / 0.0018) * 3.8 + Math.exp(-(ds * ds) / 0.04) * 0.55;
+              r += sun * 1.18; g += sun * 0.82; b += sun * 0.42;
+            } else {
+              // Warm meadow & foliage
+              const gVar = 0.88 + 0.12 * Math.sin(u * 45) * Math.cos(v * 65);
+              r = 0.09 * gVar; g = 0.22 * gVar; b = 0.07 * gVar;
+            }
+            // Soft lit skin-tone portrait sphere in foreground left
+            const dx = (u - 0.34) * (W / H), dy = v - 0.56;
+            const dr = Math.hypot(dx, dy);
+            if (dr < 0.26) {
+              const nz = Math.sqrt(Math.max(0, 0.26 * 0.26 - dr * dr)) / 0.26;
+              const nx = dx / 0.26, ny = dy / 0.26;
+              const light = Math.max(0.08, nx * 0.68 - ny * 0.36 + nz * 0.62);
+              const rim = Math.pow(1 - nz, 3.0) * (nx > 0 ? 1.4 : 0.15);
+              r = 0.54 * light + rim * 1.1;
+              g = 0.33 * light + rim * 0.65;
+              b = 0.24 * light + rim * 0.32;
+            }
+          } else {
+            // Emerald mountain lake landscape (shines on Velvia 50 & Superia 400!)
+            if (v < 0.46) {
+              const t = v / 0.46;
+              r = 0.08 + 0.22 * t; g = 0.24 + 0.28 * t; b = 0.72 + 0.18 * t;
+              // Crisp alpine cloud
+              const dc = Math.hypot((u - 0.66) * 1.4, (v - 0.22) * 3.8);
+              if (dc < 0.5) {
+                const cl = Math.pow(1 - dc / 0.5, 1.5) * 1.45;
+                r += cl * 1.05; g += cl * 0.98; b += cl * 0.92;
+              }
+            } else {
+              const ridge = 0.46 - 0.14 * Math.sin(u * 6.5) - 0.05 * Math.cos(u * 18);
+              if (v < 0.66 && v > ridge) {
+                // Pine-covered alpine slopes
+                const tex = 0.82 + 0.18 * Math.sin(u * 110 + v * 60);
+                r = 0.035 * tex; g = 0.19 * tex; b = 0.065 * tex;
+              } else {
+                // Deep turquoise alpine lake reflecting sky & sunlit peak
+                const rip = 0.9 + 0.1 * Math.sin(v * 140 + u * 20);
+                r = 0.04 * rip; g = 0.24 * rip; b = 0.34 * rip;
+                const glint = Math.exp(-((u - 0.66) ** 2) / 0.015) * (0.5 + 0.5 * Math.sin(v * 200)) * 0.85;
+                r += glint * 1.1; g += glint * 0.95; b += glint * 0.75;
+              }
+            }
+          }
+
+          const idx = (y * W + x) * 3;
+          rgb[idx] = r; rgb[idx + 1] = g; rgb[idx + 2] = b;
+        }
+      }
+      scenes[kind] = rgb;
+      return rgb;
+    }
+
+    function boxBlur(src, w, h, radius) {
+      const r = Math.max(1, radius);
+      const inv = 1 / (2 * r + 1);
+      const tmp = new Float32Array(w * h);
+      const out = new Float32Array(w * h);
+      for (let y = 0; y < h; y++) {
+        const row = y * w;
+        let sum = src[row] * (r + 1);
+        for (let i = 1; i <= r; i++) sum += src[row + Math.min(w - 1, i)];
+        for (let x = 0; x < w; x++) {
+          tmp[row + x] = sum * inv;
+          sum += src[row + Math.min(w - 1, x + r + 1)] - src[row + Math.max(0, x - r)];
+        }
+      }
+      for (let x = 0; x < w; x++) {
+        let sum = tmp[x] * (r + 1);
+        for (let i = 1; i <= r; i++) sum += tmp[Math.min(h - 1, i) * w + x];
+        for (let y = 0; y < h; y++) {
+          out[y * w + x] = sum * inv;
+          sum += tmp[Math.min(h - 1, y + r + 1) * w + x] - tmp[Math.max(0, y - r) * w + x];
+        }
+      }
+      return out;
+    }
+
+    // =========================================================================
+    // LAB 1 RENDERER
+    // =========================================================================
+    let activeStockId = 'LIMINAL_640T';
+    let activeScene = 'neon';
+
+    function renderSandbox() {
+      const stock = byId[activeStockId];
+      const ev = parseFloat(document.getElementById('evSlider').value);
+      const halMult = parseFloat(document.getElementById('halSlider').value) / 100;
+      const grainMult = parseFloat(document.getElementById('grainSlider').value) / 100;
+      const wipePct = parseFloat(document.getElementById('wipeSlider').value) / 100;
+
+      document.getElementById('evReadout').textContent = (ev > 0.04 ? '+' : '') + ev.toFixed(1) + ' EV';
+      document.getElementById('halReadout').textContent = Math.round(halMult * 100) + '%';
+      document.getElementById('grainReadout').textContent = Math.round(grainMult * 100) + '%';
+      document.getElementById('wipeVal').textContent = Math.round(wipePct * 100) + '%';
+      document.getElementById('sandboxBadge').textContent = stock.name.toUpperCase();
+      document.getElementById('stockTitle').textContent = stock.name;
+      document.getElementById('stockIso').textContent = 'ISO ' + stock.iso;
+      document.getElementById('stockBalance').textContent = stock.balance;
+      document.getElementById('stockDesc').textContent = stock.desc;
+      document.getElementById('statGamma').textContent = stock.gamma.toFixed(2);
+      document.getElementById('statHalation').textContent = stock.halInt.toFixed(2) + '×';
+      document.getElementById('statGrain').textContent = stock.grain.toFixed(2) + '×';
+
+      const src = generateScene(activeScene);
+      const evGain = Math.pow(2, ev);
+      const expBuf = new Float32Array(W * H * 3);
+      const sm = stock.spec || [1,0,0, 0,1,0, 0,0,1];
+
+      for (let i = 0; i < src.length; i += 3) {
+        const r = Math.max(0, src[i] * evGain);
+        const g = Math.max(0, src[i + 1] * evGain);
+        const b = Math.max(0, src[i + 2] * evGain);
+        expBuf[i]     = Math.max(0, sm[0]*r + sm[1]*g + sm[2]*b);
+        expBuf[i + 1] = Math.max(0, sm[3]*r + sm[4]*g + sm[5]*b);
+        expBuf[i + 2] = Math.max(0, sm[6]*r + sm[7]*g + sm[8]*b);
+      }
+
+      // Stage 2: Remjet-less Halation
+      const halAmt = stock.halInt * halMult;
+      if (halAmt > 0.01) {
+        const hw = W >> 1, hh = H >> 1;
+        const exc = new Float32Array(hw * hh);
+        for (let hy = 0; hy < hh; hy++) {
+          for (let hx = 0; hx < hw; hx++) {
+            const idx = ((hy * 2) * W + (hx * 2)) * 3;
+            const en = 0.42 * expBuf[idx] + 0.44 * expBuf[idx + 1] + 0.14 * expBuf[idx + 2];
+            const ov = Math.max(0, en - stock.halThresh);
+            exc[hy * hw + hx] = ov > 0 ? ov / (1 + ov * 0.28) : 0;
+          }
+        }
+        const core = boxBlur(boxBlur(exc, hw, hh, 4), hw, hh, 3);
+        const wide = boxBlur(boxBlur(exc, hw, hh, 15), hw, hh, 11);
+        for (let y = 0; y < H; y++) {
+          const hy = Math.min(hh - 1, y >> 1);
+          for (let x = 0; x < W; x++) {
+            const hx = Math.min(hw - 1, x >> 1);
+            const sc = (core[hy * hw + hx] * 0.72 + wide[hy * hw + hx] * 0.58) * halAmt;
+            const idx = (y * W + x) * 3;
+            if (stock.mono) {
+              expBuf[idx] += sc * 0.35; expBuf[idx + 1] += sc * 0.35; expBuf[idx + 2] += sc * 0.35;
+            } else {
+              expBuf[idx] += sc * 1.45; expBuf[idx + 1] += sc * 0.26; expBuf[idx + 2] += sc * 0.04;
+            }
+          }
+        }
+      }
+
+      // Stage 3 & 4: AgX Crystals + H&D + Scanner
+      const canvas = document.getElementById('sandboxCanvas');
+      const ctx = canvas.getContext('2d');
+      const imgData = ctx.createImageData(W, H);
+      const data = imgData.data;
+      const wipeX = Math.round(W * wipePct);
+      const grainAmt = stock.grain * grainMult;
+
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          const idx = (y * W + x) * 3;
+          const pIdx = (y * W + x) * 4;
+
+          if (x < wipeX) {
+            // Left of wipe: Linear RAW negative preview
+            const r = src[idx] * evGain, g = src[idx + 1] * evGain, b = src[idx + 2] * evGain;
+            data[pIdx]     = linToSrgbByte(r / (1 + r * 0.22));
+            data[pIdx + 1] = linToSrgbByte(g / (1 + g * 0.22));
+            data[pIdx + 2] = linToSrgbByte(b / (1 + b * 0.22));
+            data[pIdx + 3] = 255;
+            continue;
+          }
+
+          const eR = Math.max(1e-5, expBuf[idx]);
+          const eG = Math.max(1e-5, expBuf[idx + 1]);
+          const eB = Math.max(1e-5, expBuf[idx + 2]);
+          let dR, dG, dB;
+
+          if (stock.mono) {
+            const panE = Math.max(1e-5, stock.pan[0]*eR + stock.pan[1]*eG + stock.pan[2]*eB);
+            const gr = simCrystalNoise(x, y, 0, panE, grainAmt, stock.clump);
+            const dev = Math.max(stock.floor, hdCurve(panE * (1 + gr), stock.toe, stock.shoulder, stock.gamma));
+            dR = dev * stock.paper[0]; dG = dev * stock.paper[1]; dB = dev * stock.paper[2];
+          } else {
+            const sh = simCrystalNoise(x, y, 17, (eR + eG + eB) / 3, grainAmt * 0.55, stock.clump);
+            const gR = sh + simCrystalNoise(x, y, 1, eR, grainAmt * 0.62, stock.clump);
+            const gG = sh + simCrystalNoise(x, y, 2, eG, grainAmt * 0.52, stock.clump);
+            const gB = sh + simCrystalNoise(x, y, 3, eB, grainAmt * 0.72, stock.clump);
+
+            const hR = hdCurve(eR * (1 + gR), stock.toe * stock.toeCh[0], stock.shoulder, stock.gamma * stock.gamCh[0]);
+            const hG = hdCurve(eG * (1 + gG), stock.toe * stock.toeCh[1], stock.shoulder, stock.gamma * stock.gamCh[1]);
+            const hB = hdCurve(eB * (1 + gB), stock.toe * stock.toeCh[2], stock.shoulder, stock.gamma * stock.gamCh[2]);
+
+            const sc = stock.scan;
+            let mR = Math.max(0, sc[0]*hR + sc[1]*hG + sc[2]*hB);
+            let mG = Math.max(0, sc[3]*hR + sc[4]*hG + sc[5]*hB);
+            let mB = Math.max(0, sc[6]*hR + sc[7]*hG + sc[8]*hB);
+
+            const lm = 0.2126*mR + 0.7152*mG + 0.0722*mB;
+            mR = Math.max(stock.floor, lm + (mR - lm) * stock.sat);
+            mG = Math.max(stock.floor, lm + (mG - lm) * stock.sat);
+            mB = Math.max(stock.floor, lm + (mB - lm) * stock.sat);
+
+            const smask = Math.pow(1 - Math.min(1, lm * 1.15), 2.2);
+            const hmask = Math.pow(Math.min(1, Math.max(0, lm - 0.42) / 0.58), 1.6);
+            if (stock.id === 'LIMINAL_640T') { mR -= smask*0.008; mG += smask*0.011; mB += smask*0.023; }
+            else if (stock.id === 'IMPOSSIBLE_640T') { mR += -smask*0.014 + hmask*0.015; mG += smask*0.019; mB += smask*0.040; }
+            else if (stock.id === 'KODAK_PORTRA_400') { mR += smask*0.014 + hmask*0.022; mG += smask*0.012 + hmask*0.012; mB += smask*0.009 - hmask*0.014; }
+            else if (stock.id === 'KODAK_GOLD_200') { mR += smask*0.010 + hmask*0.032; mG += smask*0.006 + hmask*0.016; mB -= smask*0.004 + hmask*0.026; }
+            else if (stock.id === 'FUJI_SUPERIA_400') { mR += -smask*0.008 + hmask*0.014; mG += smask*0.018; mB += smask*0.012 - hmask*0.008; }
+            else if (stock.id === 'FUJI_VELVIA_50') { mR += hmask*0.024 - smask*0.006; mG -= hmask*0.008; mB += smask*0.008 + hmask*0.012; }
+            else if (stock.id === 'KODAK_EKTACHROME_E100') { mR -= smask*0.006; mG += smask*0.002; mB += smask*0.014 + hmask*0.008; }
+            dR = Math.max(0, mR); dG = Math.max(0, mG); dB = Math.max(0, mB);
+          }
+
+          data[pIdx]     = linToSrgbByte(dR);
+          data[pIdx + 1] = linToSrgbByte(dG);
+          data[pIdx + 2] = linToSrgbByte(dB);
+          data[pIdx + 3] = 255;
+        }
+      }
+      ctx.putImageData(imgData, 0, 0);
+
+      // Draw wipe divider
+      if (wipeX > 2 && wipeX < W - 2) {
+        ctx.strokeStyle = '#EB8A3E';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(wipeX, 0);
+        ctx.lineTo(wipeX, H);
+        ctx.stroke();
+      }
+    }
+
+    // =========================================================================
+    // LAB 2: REMJET-LESS HALATION CROSS-SECTION CANVAS
+    // =========================================================================
+    let hasRemjet = false;
+
+    function drawHalationCrossSection() {
+      const canvas = document.getElementById('halationCrossCanvas');
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width, h = canvas.height;
+      const isLight = document.documentElement.classList.contains('light');
+      const energy = parseFloat(document.getElementById('lampEnergySlider').value);
+      document.getElementById('lampEnergyReadout').textContent = energy.toFixed(1) + '× linear';
+
+      ctx.fillStyle = isLight ? '#F8F7F4' : '#0D0D11';
+      ctx.fillRect(0, 0, w, h);
+
+      const fg = isLight ? '#18181B' : '#F2EDE4';
+      const muted = isLight ? '#52525B' : '#A1A1AA';
+
+      // Film cross-section layers
+      const layers = [
+        { y: 78,  h: 36, fill: isLight ? 'rgba(59,130,246,0.18)' : 'rgba(59,130,246,0.24)', stroke: '#3B82F6', label: 'Blue-Sensitive Layer (Yellow Dye)' },
+        { y: 114, h: 36, fill: isLight ? 'rgba(34,197,94,0.18)'  : 'rgba(34,197,94,0.22)',  stroke: '#22C55E', label: 'Green-Sensitive Layer (Magenta Dye)' },
+        { y: 150, h: 38, fill: isLight ? 'rgba(239,68,68,0.22)'  : 'rgba(239,68,68,0.28)',  stroke: '#EF4444', label: 'Red-Sensitive Layer (Bottom — Halation Target)' },
+        { y: 188, h: 56, fill: isLight ? 'rgba(148,163,184,0.20)': 'rgba(255,255,255,0.07)', stroke: muted,    label: 'Clear Acetate Film Base' },
+      ];
+
+      layers.forEach(L => {
+        ctx.fillStyle = L.fill;
+        ctx.fillRect(28, L.y, w - 56, L.h);
+        ctx.strokeStyle = L.stroke;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(28, L.y, w - 56, L.h);
+        ctx.fillStyle = fg;
+        ctx.font = '12px ui-monospace, monospace';
+        ctx.fillText(L.label, 38, L.y + L.h / 2 + 4);
+      });
+
+      // Remjet backing bar
+      if (hasRemjet) {
+        ctx.fillStyle = '#18181B';
+        ctx.fillRect(28, 244, w - 56, 20);
+        ctx.fillStyle = '#E4E4E7';
+        ctx.font = '12px ui-monospace, monospace';
+        ctx.fillText('Anti-Halation / Carbon Remjet Layer (Absorbs Excess Light)', 38, 258);
+      } else {
+        ctx.setLineDash([6, 4]);
+        ctx.strokeStyle = '#EF4444';
+        ctx.strokeRect(28, 244, w - 56, 20);
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#EF4444';
+        ctx.font = '12px ui-monospace, monospace';
+        ctx.fillText('REMJET REMOVED — Reflective Air/Acetate Interface', 38, 258);
+      }
+
+      // Incident specular beam
+      const cx = w * 0.72;
+      const beamAlpha = Math.min(1, 0.35 + energy * 0.16);
+      const grad = ctx.createLinearGradient(cx, 12, cx, 244);
+      grad.addColorStop(0, `rgba(255,245,215,${beamAlpha})`);
+      grad.addColorStop(1, `rgba(255,190,120,${beamAlpha * 0.8})`);
+      ctx.fillStyle = grad;
+      ctx.fillRect(cx - 10, 14, 20, 230);
+
+      ctx.fillStyle = fg;
+      ctx.font = '600 12px ui-monospace, monospace';
+      ctx.fillText('Bright Specular Beam', cx - 72, 34);
+      ctx.fillStyle = muted;
+      ctx.font = '12px ui-monospace, monospace';
+      ctx.fillText(`E = ${energy.toFixed(1)}×`, cx + 16, 56);
+
+      // Reflected halation cones when No Remjet & energy > 0.72
+      const excess = Math.max(0, energy - 0.72);
+      if (!hasRemjet && excess > 0) {
+        const haloStrength = Math.min(1, excess / 2.8);
+        // Wide diffuse crimson halo in Red Layer
+        const hGrad = ctx.createRadialGradient(cx, 184, 6, cx, 174, 130 * (0.4 + haloStrength * 0.7));
+        hGrad.addColorStop(0, `rgba(255, 70, 50, ${0.85 * haloStrength})`);
+        hGrad.addColorStop(0.5, `rgba(235, 65, 45, ${0.42 * haloStrength})`);
+        hGrad.addColorStop(1, 'rgba(235, 65, 45, 0)');
+        ctx.fillStyle = hGrad;
+        ctx.fillRect(28, 135, w - 56, 62);
+
+        // Bounce rays
+        ctx.strokeStyle = `rgba(255, 92, 62, ${0.55 + haloStrength * 0.45})`;
+        ctx.lineWidth = 2;
+        [-78, -42, 42, 78].forEach(dx => {
+          ctx.beginPath();
+          ctx.moveTo(cx, 244);
+          ctx.lineTo(cx + dx, 162);
+          ctx.stroke();
+        });
+
+        ctx.fillStyle = '#FF5C3E';
+        ctx.font = '600 12px ui-monospace, monospace';
+        ctx.fillText('← Red-Layer Backscatter Halo →', cx - 106, 290);
+      } else {
+        ctx.fillStyle = muted;
+        ctx.font = '12px ui-monospace, monospace';
+        ctx.fillText(hasRemjet ? 'Excess photons absorbed by remjet — crisp highlight edge' : 'Below threshold (E ≤ 0.72) — minimal halation', 38, 290);
+      }
+    }
+
+    // =========================================================================
+    // LAB 3: H&D SENSITOMETRIC CURVE PLOTTER
+    // =========================================================================
+    function drawHdCurves() {
+      const canvas = document.getElementById('hdCurveCanvas');
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width, h = canvas.height;
+      const isLight = document.documentElement.classList.contains('light');
+      const fg = isLight ? '#18181B' : '#F2EDE4';
+      const muted = isLight ? '#64748B' : '#94A3B8';
+      const gridCol = isLight ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.08)';
+
+      ctx.fillStyle = isLight ? '#F8F7F4' : '#0D0D11';
+      ctx.fillRect(0, 0, w, h);
+
+      const pad = { l: 54, r: 22, t: 24, b: 42 };
+      const pw = w - pad.l - pad.r;
+      const ph = h - pad.t - pad.b;
+
+      // Grid lines
+      ctx.strokeStyle = gridCol;
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 5; i++) {
+        const y = pad.t + (ph * i) / 5;
+        ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke();
+      }
+      for (let i = 0; i <= 6; i++) {
+        const x = pad.l + (pw * i) / 6;
+        ctx.beginPath(); ctx.moveTo(x, pad.t); ctx.lineTo(x, h - pad.b); ctx.stroke();
+      }
+
+      // Zone labels
+      ctx.fillStyle = muted;
+      ctx.font = '12px ui-monospace, monospace';
+      ctx.fillText('Toe (Shadows)', pad.l + 8, h - pad.b - 10);
+      ctx.fillText('Midtone γ', pad.l + pw * 0.42, h - pad.b - 10);
+      ctx.fillText('Shoulder (Highlights)', pad.l + pw * 0.68, pad.t + 18);
+      ctx.fillText('log₁₀ Exposure (Stops: -3 EV → +3 EV)', pad.l + pw * 0.28, h - 12);
+
+      // Middle gray (E = 0.18) reference line
+      const midX = pad.l + ((Math.log10(0.18) - (-2.2)) / (1.0 - (-2.2))) * pw;
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = muted;
+      ctx.beginPath(); ctx.moveTo(midX, pad.t); ctx.lineTo(midX, h - pad.b); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillText('18% Gray', midX + 5, pad.t + 16);
+
+      function plotStock(stock, dashed) {
+        ctx.setLineDash(dashed ? [6, 5] : []);
+        const channels = stock.mono
+          ? [{ col: stock.color, toeM: 1, gamM: 1 }]
+          : [
+              { col: '#EF4444', toeM: stock.toeCh[0], gamM: stock.gamCh[0] },
+              { col: '#22C55E', toeM: stock.toeCh[1], gamM: stock.gamCh[1] },
+              { col: '#3B82F6', toeM: stock.toeCh[2], gamM: stock.gamCh[2] },
+            ];
+        channels.forEach(ch => {
+          ctx.strokeStyle = ch.col;
+          ctx.lineWidth = dashed ? 1.8 : 2.6;
+          ctx.beginPath();
+          for (let i = 0; i <= 160; i++) {
+            const logE = -2.2 + (i / 160) * 3.2;
+            const E = Math.pow(10, logE);
+            const D = Math.min(1.12, Math.max(stock.floor, hdCurve(E, stock.toe * ch.toeM, stock.shoulder, stock.gamma * ch.gamM)));
+            const px = pad.l + (i / 160) * pw;
+            const py = h - pad.b - (D / 1.15) * ph;
+            if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+          ctx.stroke();
+        });
+        ctx.setLineDash([]);
+      }
+
+      const primary = byId[document.getElementById('hdPrimary').value];
+      const cmpVal = document.getElementById('hdCompare').value;
+      if (cmpVal && cmpVal !== 'NONE') plotStock(byId[cmpVal], true);
+      plotStock(primary, false);
+
+      // Legend
+      ctx.fillStyle = fg;
+      ctx.font = '600 12px ui-monospace, monospace';
+      ctx.fillText(`Solid: ${primary.name} (γ=${primary.gamma})`, pad.l + 8, pad.t + 34);
+      if (cmpVal && cmpVal !== 'NONE') {
+        const cmp = byId[cmpVal];
+        ctx.fillStyle = muted;
+        ctx.fillText(`Dashed: ${cmp.name} (γ=${cmp.gamma})`, pad.l + 8, pad.t + 52);
+      }
+    }
+
+    // =========================================================================
+    // LAB 4: 3-POPULATION CRYSTAL CURVES + LIVE GRAIN MICROSCOPE
+    // =========================================================================
+    function smoothCrystal(x, y, seed) {
+      const ix = Math.floor(x), iy = Math.floor(y);
+      const fx = x - ix, fy = y - iy;
+      const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+      const a = hashFloat(ix, iy, seed), b = hashFloat(ix + 1, iy, seed);
+      const c = hashFloat(ix, iy + 1, seed), d = hashFloat(ix + 1, iy + 1, seed);
+      return ((a * (1 - ux) + b * ux) * (1 - uy) + (c * (1 - ux) + d * ux) * uy) * 2 - 1;
+    }
+
+    function drawCrystalLab() {
+      const E = parseFloat(document.getElementById('zoneSlider').value);
+      const stock = byId[document.getElementById('microStock').value];
+
+      let zoneName = 'MIDTONE · Zone V';
+      if (E < 0.03) zoneName = 'SHADOW · Zone II';
+      else if (E < 0.08) zoneName = 'SHADOW · Zone III';
+      else if (E < 0.15) zoneName = 'LOW MID · Zone IV';
+      else if (E < 0.28) zoneName = 'MIDTONE · Zone V';
+      else if (E < 0.55) zoneName = 'HIGH MID · Zone VI';
+      else if (E < 0.95) zoneName = 'HIGHLIGHT · Zone VII';
+      else zoneName = 'SPECULAR · Zone IX';
+      document.getElementById('zoneReadout').textContent = `${zoneName} (E = ${E.toFixed(2)})`;
+
+      // 1. Plot 3 crystal population probabilities P(E) = 1 - exp(-kE)
+      const pCanvas = document.getElementById('crystalPlotCanvas');
+      const pCtx = pCanvas.getContext('2d');
+      const pw = pCanvas.width, ph = pCanvas.height;
+      const isLight = document.documentElement.classList.contains('light');
+      const fg = isLight ? '#18181B' : '#F2EDE4';
+      const muted = isLight ? '#64748B' : '#94A3B8';
+
+      pCtx.fillStyle = isLight ? '#F8F7F4' : '#0D0D11';
+      pCtx.fillRect(0, 0, pw, ph);
+
+      const pad = { l: 46, r: 18, t: 22, b: 36 };
+      const gw = pw - pad.l - pad.r, gh = ph - pad.t - pad.b;
+
+      const pops = [
+        { name: 'Fast Coarse (k=9.5 · Shadows)', k: 9.5, col: '#EB8A3E' },
+        { name: 'Medium Cubic (k=2.8 · Midtones)', k: 2.8, col: '#5AA8B8' },
+        { name: 'Fine Slow (k=0.75 · Highlights)', k: 0.75, col: '#A78BFA' },
+      ];
+
+      pops.forEach((p, idx) => {
+        pCtx.strokeStyle = p.col;
+        pCtx.lineWidth = 2.4;
+        pCtx.beginPath();
+        for (let i = 0; i <= 140; i++) {
+          const eVal = 0.01 + (i / 140) * 1.59;
+          const prob = 1 - Math.exp(-p.k * eVal);
+          const x = pad.l + (i / 140) * gw;
+          const y = ph - pad.b - prob * gh;
+          if (i === 0) pCtx.moveTo(x, y); else pCtx.lineTo(x, y);
+        }
+        pCtx.stroke();
+        pCtx.fillStyle = p.col;
+        pCtx.font = '12px ui-monospace, monospace';
+        pCtx.fillText(p.name, pad.l + gw * 0.42, ph - pad.b - 12 - idx * 18);
+      });
+
+      // Current exposure vertical marker
+      const ex = pad.l + ((E - 0.01) / 1.59) * gw;
+      pCtx.strokeStyle = fg;
+      pCtx.lineWidth = 1.5;
+      pCtx.setLineDash([4, 4]);
+      pCtx.beginPath(); pCtx.moveTo(ex, pad.t); pCtx.lineTo(ex, ph - pad.b); pCtx.stroke();
+      pCtx.setLineDash([]);
+      pCtx.fillStyle = muted;
+      pCtx.font = '12px ui-monospace, monospace';
+      pCtx.fillText('P(develop)', 6, pad.t + 10);
+      pCtx.fillText('Linear Exposure E', pad.l + gw * 0.36, ph - 10);
+
+      // 2. Render Live 16x Grain Microscope Patch
+      const mCanvas = document.getElementById('microCanvas');
+      const mCtx = mCanvas.getContext('2d');
+      const mw = mCanvas.width, mh = mCanvas.height;
+      const img = mCtx.createImageData(mw, mh);
+      const d = img.data;
+      const sFac = Math.exp(-E * 4.5);
+      const mFac = (E * 3.2) * Math.exp(-E * 1.3);
+      const hFac = 1 - Math.exp(-E * 1.6);
+
+      let sumD = 0;
+      for (let y = 0; y < mh; y++) {
+        for (let x = 0; x < mw; x++) {
+          const fx = x * 0.24, fy = y * 0.24;
+          const cR = microNoise(fx, fy, 11, sFac, mFac, hFac, stock);
+          const cG = microNoise(fx, fy, 29, sFac, mFac, hFac, stock);
+          const cB = microNoise(fx, fy, 47, sFac, mFac, hFac, stock);
+
+          let oR, oG, oB;
+          if (stock.mono) {
+            const dev = Math.max(stock.floor, hdCurve(E * (1 + cR * 1.15), stock.toe, stock.shoulder, stock.gamma));
+            sumD += dev;
+            oR = dev * stock.paper[0]; oG = dev * stock.paper[1]; oB = dev * stock.paper[2];
+          } else {
+            const hR = hdCurve(E * 1.05 * (1 + cR), stock.toe * stock.toeCh[0], stock.shoulder, stock.gamma * stock.gamCh[0]);
+            const hG = hdCurve(E * 0.96 * (1 + cG), stock.toe * stock.toeCh[1], stock.shoulder, stock.gamma * stock.gamCh[1]);
+            const hB = hdCurve(E * 0.88 * (1 + cB), stock.toe * stock.toeCh[2], stock.shoulder, stock.gamma * stock.gamCh[2]);
+            sumD += (hR + hG + hB) / 3;
+            oR = hR; oG = hG; oB = hB;
+          }
+          const p = (y * mw + x) * 4;
+          d[p] = linToSrgbByte(oR); d[p + 1] = linToSrgbByte(oG); d[p + 2] = linToSrgbByte(oB); d[p + 3] = 255;
+        }
+      }
+      mCtx.putImageData(img, 0, 0);
+
+      // Loupe crosshair + micron bar
+      mCtx.strokeStyle = 'rgba(255,255,255,0.32)';
+      mCtx.lineWidth = 1;
+      mCtx.beginPath();
+      mCtx.moveTo(mw/2 - 14, mh/2); mCtx.lineTo(mw/2 + 14, mh/2);
+      mCtx.moveTo(mw/2, mh/2 - 14); mCtx.lineTo(mw/2, mh/2 + 14);
+      mCtx.stroke();
+
+      const avgD = Math.min(1, Math.max(0, sumD / (mw * mh)));
+      const microns = Math.max(0.42, Math.min(2.1, (1.65 - avgD * 0.92) * stock.grain));
+      document.getElementById('microDensity').textContent = Math.round(avgD * 100) + '%';
+      document.getElementById('microMicrons').textContent = microns.toFixed(2) + ' μm';
+      document.getElementById('microDominant').textContent = E < 0.12 ? 'Coarse' : E < 0.55 ? 'Medium' : 'Fine';
+    }
+
+    function microNoise(fx, fy, seed, sFac, mFac, hFac, stock) {
+      const coarse = smoothCrystal(fx * 0.65, fy * 0.65, seed + 13);
+      const med = smoothCrystal(fx * 1.45, fy * 1.45, seed + 41);
+      const fine = smoothCrystal(fx * 3.1, fy * 3.1, seed + 97);
+      const cTab = coarse > (0.25 - sFac * 0.15) ? coarse : coarse * 0.35;
+      const raw = cTab * (0.34 + sFac * 0.48 + stock.clump * 0.25) + med * (0.42 + mFac * 0.55) + fine * (0.28 + hFac * 0.32);
+      return Math.max(-0.72, Math.min(0.95, raw * 0.32 * stock.grain));
+    }
+
+    // =========================================================================
+    // INIT CONTROLS & REFERENCE TABLE
+    // =========================================================================
+    function initUi() {
+      const pillWrap = document.getElementById('stockPills');
+      const hdPrimary = document.getElementById('hdPrimary');
+      const hdCompare = document.getElementById('hdCompare');
+      const microStock = document.getElementById('microStock');
+      const tbody = document.getElementById('stockTableBody');
+
+      hdCompare.innerHTML = '<option value="NONE">None</option>';
+
+      STOCKS.forEach(st => {
+        // Sandbox pills
+        const btn = document.createElement('button');
+        btn.dataset.stock = st.id;
+        btn.className = 'stock-pill mono text-xs px-3 py-1.5 rounded-lg border flex items-center gap-2 transition';
+        btn.innerHTML = `<span class="inline-block w-2 h-2 rounded-full" style="background:${st.color}"></span>${st.short}`;
+        btn.onclick = () => { activeStockId = st.id; updatePillStyles(); renderSandbox(); };
+        pillWrap.appendChild(btn);
+
+        // Select dropdowns
+        [hdPrimary, hdCompare, microStock].forEach(sel => {
+          const opt = document.createElement('option');
+          opt.value = st.id;
+          opt.textContent = st.name;
+          sel.appendChild(opt);
+        });
+
+        // Reference Table row
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td class="py-2.5 pr-3 font-medium text-[var(--foreground)] whitespace-nowrap">
+            <span class="inline-block w-2 h-2 rounded-full mr-2" style="background:${st.color}"></span>${st.name}
+          </td>
+          <td class="py-2.5 px-2 mono text-[var(--muted-foreground)]">${st.family}</td>
+          <td class="py-2.5 px-2 mono">${st.iso}</td>
+          <td class="py-2.5 px-2 mono">${st.gamma.toFixed(2)}</td>
+          <td class="py-2.5 px-2 mono">${st.grain.toFixed(2)}× / ${st.clump.toFixed(2)}</td>
+          <td class="py-2.5 px-2 mono">${st.halInt >= 0.4 ? 'Strong (' + st.halInt.toFixed(2) + '×)' : 'Subtle (' + st.halInt.toFixed(2) + '×)'}</td>
+          <td class="py-2.5 px-2 mono">${st.adj.toFixed(2)}</td>
+          <td class="py-2.5 pl-2 text-[var(--muted-foreground)]">${st.sig}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      hdPrimary.value = 'KODAK_PORTRA_400';
+      hdCompare.value = 'FUJI_VELVIA_50';
+      microStock.value = 'KODAK_TRIX_400';
+
+      document.querySelectorAll('.scene-btn').forEach(btn => {
+        btn.onclick = () => {
+          activeScene = btn.dataset.scene;
+          document.querySelectorAll('.scene-btn').forEach(b => {
+            const on = b.dataset.scene === activeScene;
+            b.className = `scene-btn mono text-xs px-3 py-1.5 rounded-lg border border-[var(--border)] ${on ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--background)] text-[var(--foreground)]'}`;
+          });
+          renderSandbox();
+        };
+      });
+
+      ['evSlider', 'halSlider', 'grainSlider', 'wipeSlider'].forEach(id => {
+        document.getElementById(id).addEventListener('input', renderSandbox);
+      });
+
+      document.getElementById('remjetOffBtn').onclick = () => {
+        hasRemjet = false;
+        document.getElementById('remjetOffBtn').className = 'mono text-xs px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--error)] text-white';
+        document.getElementById('remjetOnBtn').className = 'mono text-xs px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]';
+        drawHalationCrossSection();
+      };
+      document.getElementById('remjetOnBtn').onclick = () => {
+        hasRemjet = true;
+        document.getElementById('remjetOnBtn').className = 'mono text-xs px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--primary)] text-[var(--primary-foreground)]';
+        document.getElementById('remjetOffBtn').className = 'mono text-xs px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]';
+        drawHalationCrossSection();
+      };
+      document.getElementById('lampEnergySlider').addEventListener('input', drawHalationCrossSection);
+
+      hdPrimary.addEventListener('change', drawHdCurves);
+      hdCompare.addEventListener('change', drawHdCurves);
+      document.getElementById('zoneSlider').addEventListener('input', drawCrystalLab);
+      microStock.addEventListener('change', drawCrystalLab);
+
+      updatePillStyles();
+      drawAll();
+    }
+
+    function updatePillStyles() {
+      document.querySelectorAll('.stock-pill').forEach(btn => {
+        const st = byId[btn.dataset.stock];
+        const on = btn.dataset.stock === activeStockId;
+        btn.style.borderColor = on ? st.color : 'var(--border)';
+        btn.style.background = on ? 'var(--background)' : 'transparent';
+        btn.style.color = on ? 'var(--foreground)' : 'var(--muted-foreground)';
+        btn.style.fontWeight = on ? '600' : '400';
+      });
+    }
+
+    function drawAll() {
+      renderSandbox();
+      drawHalationCrossSection();
+      drawHdCurves();
+      drawCrystalLab();
+    }
+
+    document.getElementById('themeToggle').addEventListener('click', () => {
+      document.documentElement.classList.toggle('light');
+      drawAll();
+    });
+    window.addEventListener('themechange', drawAll);
+    initUi();
+  </script>
+</body>
+</html>
