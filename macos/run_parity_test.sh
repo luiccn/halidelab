@@ -11,12 +11,14 @@ swiftc -O -swift-version 5 \
   -parse-as-library \
   -framework SwiftUI \
   -framework AppKit \
+  -framework Metal \
   -framework CoreImage \
   -framework CoreGraphics \
   -framework ImageIO \
   -framework UniformTypeIdentifiers \
   "$SCRIPT_DIR/Sources/FilmModels.swift" \
   "$SCRIPT_DIR/Sources/SilverHalideEngine.swift" \
+  "$SCRIPT_DIR/Sources/MetalHalideEngine.swift" \
   "$SCRIPT_DIR/Tests/ParityTest.swift" \
   -o "$BIN_PATH"
 

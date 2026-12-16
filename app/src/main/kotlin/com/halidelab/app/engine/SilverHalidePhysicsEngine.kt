@@ -2,9 +2,9 @@ package com.halidelab.app.engine
 
 import android.graphics.Bitmap
 import com.halidelab.app.model.DevelopSettings
+import com.halidelab.app.model.EmulsionProcess
 import com.halidelab.app.model.FilmStock
 import com.halidelab.app.model.MicroscopeChannel
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -12,17 +12,14 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.yield
-import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.cos
 import kotlin.math.exp
-import kotlin.math.ln
+import kotlin.math.floor
 import kotlin.math.log10
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.roundToInt
-import kotlin.math.sin
 import kotlin.math.sqrt
 
 data class DevelopmentProgress(
@@ -52,10 +49,37 @@ data class MicroscopeResult(
 )
 
 /**
- * Physics-based silver-halide emulsion, remjet-less halation, H&D sensitometric curve,
- * and virtual film scanner engine operating in 32-bit floating-point linear light.
+ * Physics Engine v2:
+ * - Scene-referred 32-bit float linear light pipeline
+ * - Optical lens filters (85B, Y8, O21, R25, G11) & spectral emulsion sensitivity
+ * - 3-pass radial-approximating exponential remjet-less halation backscatter
+ * - Per-layer gelatin MTF optical diffusion (deeper red layer scatters more than top blue layer)
+ * - Eberhard developer-exhaustion adjacency micro-contrast
+ * - Resolution-independent physical film-frame silver-halide grain (Half-Frame / 35mm / Medium Format 6x7)
+ * - Chemical Push/Pull processing (-1 to +3 stops)
+ * - Datasheet-calibrated two-stage Negative H&D x RA-4/Silver Print and E-6 Slide transmittance curves
+ * - Subtractive CMY optical density DIR coupler color separation + virtual film scanner
  */
 object SilverHalidePhysicsEngine {
+
+  private data class PushPullPhysics(
+    val totalGain: Float,
+    val effNegGamma: Float,
+    val effToe: Float,
+    val effGrainAmt: Float,
+    val effClump: Float,
+  )
+
+  private fun computePushPullPhysics(stock: FilmStock, settings: DevelopSettings): PushPullPhysics {
+    val push = settings.pushPullStops.coerceIn(-1.0f, 3.0f)
+    val totalGain = 2.0.pow((settings.exposureEv + push * 0.55f).toDouble()).toFloat()
+    val effNegGamma = stock.negGamma * (1.0f + push * 0.14f)
+    val effToe = stock.toeStrength * (1.0f + push * 0.12f)
+    val pushGrainMult = 1.0f + max(0f, push) * 0.22f + min(0f, push) * 0.14f
+    val effGrainAmt = stock.grainScale * settings.grainIntensity * pushGrainMult
+    val effClump = (stock.grainClumping + push * 0.08f).coerceIn(0.05f, 0.98f)
+    return PushPullPhysics(totalGain, effNegGamma, effToe, effGrainAmt, effClump)
+  }
 
   suspend fun develop(
     source: LinearImage,
@@ -74,8 +98,6 @@ object SilverHalidePhysicsEngine {
       (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
     }
 
-    // Total virtual silver halide crystals simulated across 3 crystal size classes x 3 emulsion layers
-    // Scaled realistically to ~14.7B for a 12MP full-frame equivalent
     val crystalMillions = max(120L, (w.toLong() * h.toLong() * 1225L) / 1_000_000L)
 
     fun estimateEta(currentProgress: Float): Int {
@@ -92,15 +114,17 @@ object SilverHalidePhysicsEngine {
       }
     }
 
+    val pp = computePushPullPhysics(stock, settings)
+    val filter = settings.opticalFilter
+
     // -----------------------------------------------------------------
-    // STAGE 1: Optical Exposure & Spectral Emulsion Sensitivity (0..18%)
+    // STAGE 1: Optical Filter, Exposure & Spectral Emulsion Sensitivity
     // -----------------------------------------------------------------
     waitIfPaused()
     onProgress(DevelopmentProgress(0.04f, "Exposing emulsion layers…", estimateEta(0.04f)))
 
     val exposed = FloatArray(w * h * 3)
-    val evGain = 2.0.pow(settings.exposureEv.toDouble()).toFloat()
-    val specMat = spectralSensitivityMatrix(stock)
+    val specMat = stock.spectralMatrix
 
     parallelRows(h, workerCount) { yStart, yEnd ->
       val srcRgb = source.rgb
@@ -108,9 +132,9 @@ object SilverHalidePhysicsEngine {
         var idx = y * w * 3
         val endIdx = idx + w * 3
         while (idx < endIdx) {
-          val r = max(0f, srcRgb[idx] * evGain)
-          val g = max(0f, srcRgb[idx + 1] * evGain)
-          val b = max(0f, srcRgb[idx + 2] * evGain)
+          val r = max(0f, srcRgb[idx] * pp.totalGain * filter.rgbR)
+          val g = max(0f, srcRgb[idx + 1] * pp.totalGain * filter.rgbG)
+          val b = max(0f, srcRgb[idx + 2] * pp.totalGain * filter.rgbB)
           exposed[idx] = max(0f, specMat[0] * r + specMat[1] * g + specMat[2] * b)
           exposed[idx + 1] = max(0f, specMat[3] * r + specMat[4] * g + specMat[5] * b)
           exposed[idx + 2] = max(0f, specMat[6] * r + specMat[7] * g + specMat[8] * b)
@@ -120,23 +144,16 @@ object SilverHalidePhysicsEngine {
     }
 
     waitIfPaused()
-    onProgress(
-      DevelopmentProgress(
-        progress = 0.18f,
-        stageLabel = "Simulating remjet-less halation…",
-        etaSeconds = estimateEta(0.18f),
-      ),
-    )
+    onProgress(DevelopmentProgress(0.16f, "Simulating remjet-less halation…", estimateEta(0.16f)))
 
     // -----------------------------------------------------------------
-    // STAGE 2: Remjet-Less Optical Halation Backscatter (18..40%)
+    // STAGE 2A: 3-Pass Radial-Approximating Exponential Halation
     // -----------------------------------------------------------------
     val halationAmt = stock.halationIntensity * settings.halationStrength
     if (halationAmt > 0.01f) {
       val threshold = stock.halationThreshold
-      // Compute halation at 1/2 resolution for speed & natural optical smoothness, then bilinear upsample
-      val hw = max(16, w / 2)
-      val hh = max(16, h / 2)
+      val hw = max(8, w / 2)
+      val hh = max(8, h / 2)
       val excess = FloatArray(hw * hh)
 
       parallelRows(hh, workerCount) { yStart, yEnd ->
@@ -150,8 +167,8 @@ object SilverHalidePhysicsEngine {
             val r = exposed[idx]
             val g = exposed[idx + 1]
             val b = exposed[idx + 2]
-            // Bright specular light penetrates all 3 emulsion layers and reflects off clear film base
-            val energy = 0.42f * r + 0.44f * g + 0.14f * b
+            // Long-wavelength red light penetrates deepest through tri-pack emulsion to the clear base
+            val energy = 0.58f * r + 0.34f * g + 0.08f * b
             val over = max(0f, energy - threshold)
             excess[outRow + hx] = if (over > 0f) over / (1f + over * 0.28f) else 0f
           }
@@ -159,21 +176,14 @@ object SilverHalidePhysicsEngine {
       }
 
       val diag = sqrt((hw * hw + hh * hh).toFloat())
-      val coreRadius = max(2, (diag * stock.halationSpreadFraction * 0.38f).roundToInt()).coerceAtMost(36)
-      val wideRadius = max(5, (diag * stock.halationSpreadFraction * 1.45f).roundToInt()).coerceAtMost(96)
+      val coreRadius = max(2, (diag * stock.halationSpreadFraction * 0.38f).roundToInt()).coerceAtMost(40)
+      val wideRadius = max(5, (diag * stock.halationSpreadFraction * 1.45f).roundToInt()).coerceAtMost(110)
 
-      val coreHalo = separableExponentialBlur(excess, hw, hh, coreRadius, workerCount)
+      val coreHalo = separableExponentialBlur3Pass(excess, hw, hh, coreRadius, workerCount)
       waitIfPaused()
-      onProgress(
-        DevelopmentProgress(
-          progress = 0.30f,
-          stageLabel = "Scattering red-layer base reflection…",
-          etaSeconds = estimateEta(0.30f),
-        ),
-      )
-      val wideHalo = separableExponentialBlur(excess, hw, hh, wideRadius, workerCount)
+      onProgress(DevelopmentProgress(0.28f, "Scattering red-layer base reflection…", estimateEta(0.28f)))
+      val wideHalo = separableExponentialBlur3Pass(excess, hw, hh, wideRadius, workerCount)
 
-      // Inject reflected optical scatter back into the bottom (red-sensitive) & slightly into green layer
       parallelRows(h, workerCount) { yStart, yEnd ->
         for (y in yStart until yEnd) {
           val fy = (y * 0.5f).coerceIn(0f, (hh - 1).toFloat())
@@ -201,12 +211,10 @@ object SilverHalidePhysicsEngine {
             val scatter = (cVal * 0.72f + wVal * 0.58f) * halationAmt
             val idx = dstRow + x * 3
             if (stock.isMonochrome) {
-              // Subtle silver-base bloom on B&W
               exposed[idx] += scatter * 0.35f
               exposed[idx + 1] += scatter * 0.35f
               exposed[idx + 2] += scatter * 0.35f
             } else {
-              // Iconic CineStill crimson-orange halation (strong bottom red layer, warm amber into green)
               exposed[idx] += scatter * 1.45f
               exposed[idx + 1] += scatter * 0.26f
               exposed[idx + 2] += scatter * 0.04f
@@ -216,7 +224,14 @@ object SilverHalidePhysicsEngine {
       }
     }
 
-    // Compute local mean luminance map for Eberhard adjacency micro-contrast (developer exhaustion)
+    // -----------------------------------------------------------------
+    // STAGE 2B: Per-Layer Gelatin Optical MTF Diffusion
+    // -----------------------------------------------------------------
+    if (stock.mtfBlurSigma > 0.05f && min(w, h) >= 8) {
+      applyGelatinMtfDiffusionParallel(exposed, w, h, stock.mtfBlurSigma, workerCount)
+    }
+
+    // Eberhard local luminance map
     val lumaMap = FloatArray(w * h)
     parallelRows(h, workerCount) { yStart, yEnd ->
       for (y in yStart until yEnd) {
@@ -231,25 +246,22 @@ object SilverHalidePhysicsEngine {
     val localAvgLuma = boxBlurFast(lumaMap, w, h, radius = max(1, min(w, h) / 360), workerCount)
 
     // -----------------------------------------------------------------
-    // STAGE 3: Silver Halide Crystal & Dye-Cloud Development (40..88%)
-    //          Progressive strip-by-strip preview so the image appears!
+    // STAGE 3: Physical Film-Frame Crystals + Sensitometry + CMY DIR + Scanner
     // -----------------------------------------------------------------
     val scannedRgb = FloatArray(w * h * 3)
     val finalPixels = IntArray(w * h)
 
-    // Prepare a preview buffer (max 640px wide) so users watch the frame materialize live!
     val previewScale = min(1f, 540f / max(w, h).toFloat())
     val prevW = max(1, (w * previewScale).roundToInt())
     val prevH = max(1, (h * previewScale).roundToInt())
     val previewPixels = IntArray(prevW * prevH)
-    // Initialize un-developed preview with a moody latent-image darkroom sepia/amber base
     for (py in 0 until prevH) {
       val sy = min(h - 1, (py / previewScale).toInt())
       val srcRow = sy * w * 3
       val dstRow = py * prevW
       for (px in 0 until prevW) {
         val sx = min(w - 1, (px / previewScale).toInt())
-        val l = (0.3f * exposed[srcRow + sx * 3] + 0.55f * exposed[srcRow + sx * 3 + 1] + 0.15f * exposed[srcRow + sx * 3 + 2])
+        val l = 0.3f * exposed[srcRow + sx * 3] + 0.55f * exposed[srcRow + sx * 3 + 1] + 0.15f * exposed[srcRow + sx * 3 + 2]
         val latent = (l / (1f + l) * 58f).toInt().coerceIn(8, 62)
         previewPixels[dstRow + px] = (0xFF shl 24) or ((latent + 12) shl 16) or ((latent * 3 / 4) shl 8) or (latent / 2)
       }
@@ -257,9 +269,8 @@ object SilverHalidePhysicsEngine {
 
     val totalStrips = 16
     val rowsPerStrip = max(1, (h + totalStrips - 1) / totalStrips)
-    val grainAmt = stock.grainScale * settings.grainIntensity
+    val coordScale = (2400.0f * settings.filmFormat.refScale) / max(1.0f, max(w, h).toFloat())
 
-    // Scanner grading constants
     val densityOffset = settings.scanDensity * 0.24f
     val contrastGain = settings.scanContrast
     val warmthR = 1f + settings.scanWarmth * 0.16f
@@ -287,64 +298,27 @@ object SilverHalidePhysicsEngine {
           for (y in cyStart until cyEnd) {
             val rowPx = y * w
             var idx = rowPx * 3
+            val gy = y.toFloat() * coordScale
             for (x in 0 until w) {
-              val eR = exposed[idx]
-              val eG = exposed[idx + 1]
-              val eB = exposed[idx + 2]
-
-              // Eberhard adjacency micro-contrast (developer exhaustion near bright/dark boundaries)
+              val gx = x.toFloat() * coordScale
               val localDiff = (lumaMap[rowPx + x] - localAvgLuma[rowPx + x]).coerceIn(-0.45f, 0.45f)
               val adjacencyBoost = 1f + localDiff * stock.adjacencyStrength
 
-              // Develop 3 silver-halide crystal layers + H&D curve + dye cloud grain
-              var dR: Float
-              var dG: Float
-              var dB: Float
-
-              if (stock.isMonochrome) {
-                val (wR, wG, wB) = monochromeSpectralWeights(stock)
-                val panE = max(1e-5f, (wR * eR + wG * eG + wB * eB) * adjacencyBoost)
-                val grain = simulateSilverCrystalNoise(x, y, 0, panE, grainAmt, stock.grainClumping, stock.shadowGrainSuppression)
-                val developed = developCharacteristicCurve(panE * (1f + grain), stock, 1f, 1f)
-                val toned = applyScannerGrade(developed, densityOffset, contrastGain, stock.baseFloor)
-                val (pR, pG, pB) = monochromePaperTone(stock)
-                dR = (toned * pR * warmthR).coerceIn(0f, 1.25f)
-                dG = (toned * pG * tintG).coerceIn(0f, 1.25f)
-                dB = (toned * pB * warmthB).coerceIn(0f, 1.25f)
-              } else {
-                val adjR = max(1e-5f, eR * adjacencyBoost)
-                val adjG = max(1e-5f, eG * adjacencyBoost)
-                val adjB = max(1e-5f, eB * adjacencyBoost)
-
-                // Shared spatial luminance clumping + independent per-layer CMY dye clouds
-                val sharedClump = simulateSilverCrystalNoise(x, y, 17, (adjR + adjG + adjB) * 0.333f, grainAmt * 0.55f, stock.grainClumping, stock.shadowGrainSuppression)
-                val gR = sharedClump + simulateSilverCrystalNoise(x, y, 1, adjR, grainAmt * 0.62f, stock.grainClumping, stock.shadowGrainSuppression)
-                val gG = sharedClump + simulateSilverCrystalNoise(x, y, 2, adjG, grainAmt * 0.52f, stock.grainClumping, stock.shadowGrainSuppression)
-                val gB = sharedClump + simulateSilverCrystalNoise(x, y, 3, adjB, grainAmt * 0.72f, stock.grainClumping, stock.shadowGrainSuppression)
-
-                // Per-stock per-layer Negative H&D -> RA-4 Print / E-6 Slide sensitometry
-                val (tR, tG, tB, gmR, gmG, gmB) = channelCurveOffsets(stock)
-                val hR = developCharacteristicCurve(adjR * (1f + gR), stock, tR, gmR)
-                val hG = developCharacteristicCurve(adjG * (1f + gG), stock, tG, gmG)
-                val hB = developCharacteristicCurve(adjB * (1f + gB), stock, tB, gmB)
-
-                // Subtractive CMY dye coupling & virtual scanner color inversion matrix
-                val (mR, mG, mB) = applyScannerColorMatrix(hR, hG, hB, stock)
-
-                // Chromogenic dye saturation (e.g. Velvia 50 hyper-chroma vs Portra 400 pastel elegance)
-                val (satR, satG, satB) = applyChroma(mR, mG, mB, stock.saturationBoost)
-
-                // Scanner density, contrast, warmth, tint & calibrated linear film-base floor
-                val baseR = applyScannerGrade(satR, densityOffset, contrastGain, stock.baseFloor) * warmthR
-                val baseG = applyScannerGrade(satG, densityOffset, contrastGain, stock.baseFloor) * tintG
-                val baseB = applyScannerGrade(satB, densityOffset, contrastGain, stock.baseFloor) * warmthB
-
-                // Authentic linear-calibrated shadow & highlight color character
-                val (outR, outG, outB) = applyStockToneCharacter(baseR, baseG, baseB, stock)
-                dR = outR
-                dG = outG
-                dB = outB
-              }
+              val (dR, dG, dB) = developExposedPixel(
+                gx = gx,
+                gy = gy,
+                eR = exposed[idx],
+                eG = exposed[idx + 1],
+                eB = exposed[idx + 2],
+                adjacencyBoost = adjacencyBoost,
+                stock = stock,
+                pp = pp,
+                densityOffset = densityOffset,
+                contrastGain = contrastGain,
+                warmthR = warmthR,
+                tintG = tintG,
+                warmthB = warmthB,
+              )
 
               scannedRgb[idx] = dR
               scannedRgb[idx + 1] = dG
@@ -361,7 +335,6 @@ object SilverHalidePhysicsEngine {
       }
       jobs.awaitAll()
 
-      // Update live preview buffer rows corresponding to this developed strip
       val pyStart = (yStart * previewScale).toInt().coerceIn(0, prevH)
       val pyEnd = min(prevH, ((yEnd * previewScale).roundToInt()).coerceAtLeast(pyStart + 1))
       for (py in pyStart until pyEnd) {
@@ -377,28 +350,12 @@ object SilverHalidePhysicsEngine {
       val stripFraction = (strip + 1).toFloat() / totalStrips.toFloat()
       val totalProgress = 0.40f + stripFraction * 0.56f
       val pct = (stripFraction * 100f).roundToInt()
-      val stage = if (strip < totalStrips - 1) {
-        "Developing AgX crystals ($pct%)…"
-      } else {
-        "Scanning negative & finalizing…"
-      }
+      val stage = if (strip < totalStrips - 1) "Developing AgX crystals ($pct%)…" else "Scanning negative & finalizing…"
 
       val liveBitmap = Bitmap.createBitmap(previewPixels, prevW, prevH, Bitmap.Config.ARGB_8888)
-      onProgress(
-        DevelopmentProgress(
-          progress = totalProgress,
-          stageLabel = stage,
-          etaSeconds = estimateEta(totalProgress),
-          previewBitmap = liveBitmap,
-        ),
-      )
+      onProgress(DevelopmentProgress(totalProgress, stage, estimateEta(totalProgress), liveBitmap))
 
-      // Courteous yield in normal background mode so camera shooting remains silky smooth
-      if (!fastMode) {
-        delay(90)
-      } else {
-        yield()
-      }
+      if (!fastMode) delay(90) else yield()
     }
 
     val finalBitmap = Bitmap.createBitmap(finalPixels, w, h, Bitmap.Config.ARGB_8888)
@@ -413,12 +370,7 @@ object SilverHalidePhysicsEngine {
     )
 
     onProgress(DevelopmentProgress(1.0f, "Developed", 0))
-
-    DevelopmentResult(
-      finalBitmap = finalBitmap,
-      linearScanned = scannedImage,
-      simulatedCrystalsMillions = crystalMillions,
-    )
+    DevelopmentResult(finalBitmap, scannedImage, crystalMillions)
   }
 
   // -------------------------------------------------------------------------
@@ -437,10 +389,10 @@ object SilverHalidePhysicsEngine {
     val stock = settings.stock
     val w = source.width
     val h = source.height
-    val evGain = 2.0.pow(settings.exposureEv.toDouble()).toFloat()
-    val specMat = spectralSensitivityMatrix(stock)
+    val pp = computePushPullPhysics(stock, settings)
+    val filter = settings.opticalFilter
+    val specMat = stock.spectralMatrix
 
-    // Field of view in source pixels shrinks inversely with magnification
     val baseSpan = min(w, h) * 0.34f
     val spanPx = max(14f, baseSpan / magnification.coerceIn(2f, 32f))
     val centerX = normX.coerceIn(0f, 1f) * (w - 1)
@@ -449,7 +401,6 @@ object SilverHalidePhysicsEngine {
     val startY = centerY - spanPx * 0.5f
 
     val pixels = IntArray(outSize * outSize)
-    val grainAmt = stock.grainScale * settings.grainIntensity
     val densityOffset = settings.scanDensity * 0.24f
     val contrastGain = settings.scanContrast
     val warmthR = 1f + settings.scanWarmth * 0.16f
@@ -460,8 +411,8 @@ object SilverHalidePhysicsEngine {
     var sumDensity = 0.0
     var sumHalation = 0.0
 
-    // Crystal micro-lattice frequency scales with zoom so individual tabular grains & dye clouds resolve!
     val filmGrainFreq = (outSize.toFloat() / spanPx).coerceIn(1.5f, 24f)
+    val formatCoordScale = (2400.0f * settings.filmFormat.refScale) / max(1.0f, max(w, h).toFloat())
 
     for (py in 0 until outSize) {
       val fy = (startY + (py.toFloat() / outSize) * spanPx).coerceIn(0f, (h - 1).toFloat())
@@ -470,9 +421,9 @@ object SilverHalidePhysicsEngine {
         val fx = (startX + (px.toFloat() / outSize) * spanPx).coerceIn(0f, (w - 1).toFloat())
 
         val (rawR, rawG, rawB) = sampleBilinear(source, fx, fy)
-        val linR = max(0f, rawR * evGain)
-        val linG = max(0f, rawG * evGain)
-        val linB = max(0f, rawB * evGain)
+        val linR = max(0f, rawR * pp.totalGain * filter.rgbR)
+        val linG = max(0f, rawG * pp.totalGain * filter.rgbG)
+        val linB = max(0f, rawB * pp.totalGain * filter.rgbB)
 
         if (channel == MicroscopeChannel.RAW_NEGATIVE) {
           val rB = LinearImage.linearToSrgbByte(linR / (1f + linR * 0.22f))
@@ -485,79 +436,61 @@ object SilverHalidePhysicsEngine {
           continue
         }
 
-        // Spectral emulsion exposure
         var eR = max(1e-5f, specMat[0] * linR + specMat[1] * linG + specMat[2] * linB)
         var eG = max(1e-5f, specMat[3] * linR + specMat[4] * linG + specMat[5] * linB)
-        var eB = max(1e-5f, specMat[6] * linR + specMat[7] * linG + specMat[8] * linB)
+        val eB = max(1e-5f, specMat[6] * linR + specMat[7] * linG + specMat[8] * linB)
 
-        // Local halation scatter estimate in microscope field
-        val energy = 0.42f * eR + 0.44f * eG + 0.14f * eB
-        val halEnergy = max(0f, energy - stock.halationThreshold) * stock.halationIntensity * settings.halationStrength
-        if (halEnergy > 0f && !stock.isMonochrome) {
-          eR += halEnergy * 0.75f
-          eG += halEnergy * 0.14f
+        val energy = 0.58f * eR + 0.34f * eG + 0.08f * eB
+        val halExcess = max(0f, energy - stock.halationThreshold) * stock.halationIntensity * settings.halationStrength
+        if (halExcess > 0f && !stock.isMonochrome) {
+          eR += halExcess * 0.75f
+          eG += halExcess * 0.14f
         }
-        sumHalation += halEnergy
+        sumHalation += halExcess
 
-        // Sub-pixel crystal lattice coordinates anchored to film plane (in film micrometers!)
-        val filmX = fx * 2.4f
-        val filmY = fy * 2.4f
+        val filmX = fx * formatCoordScale * 2.4f
+        val filmY = fy * formatCoordScale * 2.4f
+        val localLuma = 0.25f * eR + 0.62f * eG + 0.13f * eB
+        sumLuma += localLuma
 
-        val luma = 0.25f * eR + 0.62f * eG + 0.13f * eB
-        sumLuma += luma
-
-        // Explicit multi-size silver halide crystal + dye cloud simulation at micro resolution
-        val crystalR = microCrystalField(filmX, filmY, 11, eR, grainAmt, stock.grainClumping, filmGrainFreq)
-        val crystalG = microCrystalField(filmX, filmY, 29, eG, grainAmt, stock.grainClumping, filmGrainFreq)
-        val crystalB = microCrystalField(filmX, filmY, 47, eB, grainAmt, stock.grainClumping, filmGrainFreq)
+        val crystalR = microCrystalField(filmX, filmY, 11, eR, pp.effGrainAmt, pp.effClump, filmGrainFreq)
+        val crystalG = microCrystalField(filmX, filmY, 29, eG, pp.effGrainAmt, pp.effClump, filmGrainFreq)
+        val crystalB = microCrystalField(filmX, filmY, 47, eB, pp.effGrainAmt, pp.effClump, filmGrainFreq)
 
         var outR: Float
         var outG: Float
         var outB: Float
 
         if (stock.isMonochrome) {
-          val (wR, wG, wB) = monochromeSpectralWeights(stock)
-          val panE = max(1e-5f, wR * eR + wG * eG + wB * eB)
-          val cMono = microCrystalField(filmX, filmY, 7, panE, grainAmt * 1.15f, stock.grainClumping, filmGrainFreq)
-          val d = developCharacteristicCurve(panE * (1f + cMono), stock, 1f, 1f)
-          sumDensity += d
-          val t = applyScannerGrade(d, densityOffset, contrastGain, stock.baseFloor)
-          val (pR, pG, pB) = monochromePaperTone(stock)
-          outR = t * pR * warmthR
-          outG = t * pG * tintG
-          outB = t * pB * warmthB
+          val panE = max(1e-5f, stock.monochromeWeights[0] * eR + stock.monochromeWeights[1] * eG + stock.monochromeWeights[2] * eB)
+          val crystalM = microCrystalField(filmX, filmY, 7, panE, pp.effGrainAmt * 1.15f, pp.effClump, filmGrainFreq)
+          val dev = developCharacteristicCurve(panE * (1f + crystalM), stock, pp.effNegGamma, pp.effToe, 1f, 1f)
+          sumDensity += dev
+          val toned = applyScannerGrade(dev, densityOffset, contrastGain, stock.baseFloor)
+          outR = toned * stock.monochromePaperTone[0] * warmthR
+          outG = toned * stock.monochromePaperTone[1] * tintG
+          outB = toned * stock.monochromePaperTone[2] * warmthB
         } else {
-          val (tR, tG, tB, gmR, gmG, gmB) = channelCurveOffsets(stock)
-          val hR = developCharacteristicCurve(eR * (1f + crystalR), stock, tR, gmR)
-          val hG = developCharacteristicCurve(eG * (1f + crystalG), stock, tG, gmG)
-          val hB = developCharacteristicCurve(eB * (1f + crystalB), stock, tB, gmB)
-          sumDensity += (hR + hG + hB) / 3.0
+          val hR = developCharacteristicCurve(eR * (1f + crystalR), stock, pp.effNegGamma, pp.effToe, stock.channelToe[0], stock.channelGamma[0])
+          val hG = developCharacteristicCurve(eG * (1f + crystalG), stock, pp.effNegGamma, pp.effToe, stock.channelToe[1], stock.channelGamma[1])
+          val hB = developCharacteristicCurve(eB * (1f + crystalB), stock, pp.effNegGamma, pp.effToe, stock.channelToe[2], stock.channelGamma[2])
+          sumDensity += (hR + hG + hB) / 3f
 
-          val (mR, mG, mB) = applyScannerColorMatrix(hR, hG, hB, stock)
-          val (satR, satG, satB) = applyChroma(mR, mG, mB, stock.saturationBoost)
+          val (dR, dG, dB) = applyCmyDensityDirCouplers(hR, hG, hB, stock)
+          val (mR, mG, mB) = applyScannerColorMatrix(dR, dG, dB, stock)
+          val residSat = 1f + (stock.saturationBoost - 1f) * 0.45f
+          val (satR, satG, satB) = applyChroma(mR, mG, mB, residSat)
           val bR = applyScannerGrade(satR, densityOffset, contrastGain, stock.baseFloor) * warmthR
           val bG = applyScannerGrade(satG, densityOffset, contrastGain, stock.baseFloor) * tintG
           val bB = applyScannerGrade(satB, densityOffset, contrastGain, stock.baseFloor) * warmthB
           val (fR, fG, fB) = applyStockToneCharacter(bR, bG, bB, stock)
-          outR = fR
-          outG = fG
-          outB = fB
+          outR = fR; outG = fG; outB = fB
         }
 
-        // Channel isolation mode for inspecting individual emulsion dye layers
         when (channel) {
-          MicroscopeChannel.RED_CYAN -> {
-            outG = outR * 0.22f
-            outB = outR * 0.18f
-          }
-          MicroscopeChannel.GREEN_MAGENTA -> {
-            outR = outG * 0.18f
-            outB = outG * 0.24f
-          }
-          MicroscopeChannel.BLUE_YELLOW -> {
-            outR = outB * 0.16f
-            outG = outB * 0.28f
-          }
+          MicroscopeChannel.RED_CYAN -> { outG = outR * 0.22f; outB = outR * 0.18f }
+          MicroscopeChannel.GREEN_MAGENTA -> { outR = outG * 0.18f; outB = outG * 0.24f }
+          MicroscopeChannel.BLUE_YELLOW -> { outR = outB * 0.16f; outG = outB * 0.28f }
           else -> Unit
         }
 
@@ -584,51 +517,248 @@ object SilverHalidePhysicsEngine {
       else -> "SPECULAR · Zone IX+"
     }
 
-    // Physical silver halide crystal behavior: fast coarse grains dominate shadows (1.4-1.8 um),
-    // medium + fine crystals fill highlights (0.55-0.95 um effective radius)
-    val meanMicrons = (1.65f - avgDensity * 0.92f).coerceIn(0.45f, 2.1f) * stock.grainScale
+    val meanMicrons = (1.65f - avgDensity * 0.92f).coerceIn(0.45f, 2.1f) * pp.effGrainAmt / max(0.5f, settings.filmFormat.refScale)
 
     return MicroscopeResult(
       bitmap = Bitmap.createBitmap(pixels, outSize, outSize, Bitmap.Config.ARGB_8888),
-      telemetry = MicroscopeTelemetry(
-        zoneLabel = zone,
-        localLuminance = avgLuma,
-        developedDensityPercent = (avgDensity * 100f).roundToInt(),
-        meanGrainMicrons = meanMicrons,
-        halationEnergy = avgHalation,
-      ),
+      telemetry = MicroscopeTelemetry(zone, avgLuma, (avgDensity * 100f).roundToInt(), meanMicrons, avgHalation),
     )
+  }
+
+  // -------------------------------------------------------------------------
+  // Parity Test Entrypoints (Single-Pixel + Full-Frame Synchronous Pipeline)
+  // -------------------------------------------------------------------------
+
+  fun developSinglePixelForParity(
+    x: Int,
+    y: Int,
+    frameW: Int,
+    frameH: Int,
+    rawR: Float,
+    rawG: Float,
+    rawB: Float,
+    settings: DevelopSettings,
+  ): Triple<Float, Float, Float> {
+    val stock = settings.stock
+    val pp = computePushPullPhysics(stock, settings)
+    val filter = settings.opticalFilter
+    val sm = stock.spectralMatrix
+    val lr = max(0f, rawR * pp.totalGain * filter.rgbR)
+    val lg = max(0f, rawG * pp.totalGain * filter.rgbG)
+    val lb = max(0f, rawB * pp.totalGain * filter.rgbB)
+    val eR = max(0f, sm[0] * lr + sm[1] * lg + sm[2] * lb)
+    val eG = max(0f, sm[3] * lr + sm[4] * lg + sm[5] * lb)
+    val eB = max(0f, sm[6] * lr + sm[7] * lg + sm[8] * lb)
+
+    val coordScale = (2400.0f * settings.filmFormat.refScale) / max(1.0f, max(frameW, frameH).toFloat())
+    val gx = x.toFloat() * coordScale
+    val gy = y.toFloat() * coordScale
+
+    val densityOffset = settings.scanDensity * 0.24f
+    val contrastGain = settings.scanContrast
+    val warmthR = 1f + settings.scanWarmth * 0.16f
+    val warmthB = 1f - settings.scanWarmth * 0.16f
+    val tintG = 1f - settings.scanTint * 0.12f
+
+    return developExposedPixel(
+      gx = gx, gy = gy, eR = eR, eG = eG, eB = eB,
+      adjacencyBoost = 1.0f,
+      stock = stock, pp = pp,
+      densityOffset = densityOffset, contrastGain = contrastGain,
+      warmthR = warmthR, tintG = tintG, warmthB = warmthB,
+    )
+  }
+
+  /**
+   * Synchronous full-frame pipeline (Stages 1 + 2A 3-Pass Halation + 2B Gelatin MTF + Eberhard + Stage 3)
+   * with zero Android Bitmap dependency, used to prove 100% end-to-end parity against macOS Swift & Metal.
+   */
+  fun developFrameSyncForParity(
+    w: Int,
+    h: Int,
+    rawRgb: FloatArray,
+    settings: DevelopSettings,
+  ): FloatArray {
+    val stock = settings.stock
+    val pp = computePushPullPhysics(stock, settings)
+    val filter = settings.opticalFilter
+    val sm = stock.spectralMatrix
+
+    val exposed = FloatArray(w * h * 3)
+    for (i in 0 until w * h) {
+      val idx = i * 3
+      val r = max(0f, rawRgb[idx] * pp.totalGain * filter.rgbR)
+      val g = max(0f, rawRgb[idx + 1] * pp.totalGain * filter.rgbG)
+      val b = max(0f, rawRgb[idx + 2] * pp.totalGain * filter.rgbB)
+      exposed[idx] = max(0f, sm[0] * r + sm[1] * g + sm[2] * b)
+      exposed[idx + 1] = max(0f, sm[3] * r + sm[4] * g + sm[5] * b)
+      exposed[idx + 2] = max(0f, sm[6] * r + sm[7] * g + sm[8] * b)
+    }
+
+    val halationAmt = stock.halationIntensity * settings.halationStrength
+    if (halationAmt > 0.01f) {
+      val hw = max(8, w / 2)
+      val hh = max(8, h / 2)
+      val excess = FloatArray(hw * hh)
+      for (hy in 0 until hh) {
+        val sy = min(h - 1, hy * 2)
+        for (hx in 0 until hw) {
+          val sx = min(w - 1, hx * 2)
+          val idx = (sy * w + sx) * 3
+          val energy = 0.58f * exposed[idx] + 0.34f * exposed[idx + 1] + 0.08f * exposed[idx + 2]
+          val over = max(0f, energy - stock.halationThreshold)
+          excess[hy * hw + hx] = if (over > 0f) over / (1f + over * 0.28f) else 0f
+        }
+      }
+      val diag = sqrt((hw * hw + hh * hh).toFloat())
+      val coreRadius = max(2, (diag * stock.halationSpreadFraction * 0.38f).roundToInt()).coerceAtMost(40)
+      val wideRadius = max(5, (diag * stock.halationSpreadFraction * 1.45f).roundToInt()).coerceAtMost(110)
+      val coreHalo = boxBlur3PassSync(excess, hw, hh, coreRadius)
+      val wideHalo = boxBlur3PassSync(excess, hw, hh, wideRadius)
+
+      for (y in 0 until h) {
+        val fy = (y * 0.5f).coerceIn(0f, (hh - 1).toFloat())
+        val y0 = fy.toInt(); val y1 = min(hh - 1, y0 + 1); val ty = fy - y0
+        for (x in 0 until w) {
+          val fx = (x * 0.5f).coerceIn(0f, (hw - 1).toFloat())
+          val x0 = fx.toInt(); val x1 = min(hw - 1, x0 + 1); val tx = fx - x0
+          val cVal = (coreHalo[y0 * hw + x0] * (1f - tx) + coreHalo[y0 * hw + x1] * tx) * (1f - ty) +
+            (coreHalo[y1 * hw + x0] * (1f - tx) + coreHalo[y1 * hw + x1] * tx) * ty
+          val wVal = (wideHalo[y0 * hw + x0] * (1f - tx) + wideHalo[y0 * hw + x1] * tx) * (1f - ty) +
+            (wideHalo[y1 * hw + x0] * (1f - tx) + wideHalo[y1 * hw + x1] * tx) * ty
+          val scatter = (cVal * 0.72f + wVal * 0.58f) * halationAmt
+          val idx = (y * w + x) * 3
+          if (stock.isMonochrome) {
+            exposed[idx] += scatter * 0.35f; exposed[idx + 1] += scatter * 0.35f; exposed[idx + 2] += scatter * 0.35f
+          } else {
+            exposed[idx] += scatter * 1.45f; exposed[idx + 1] += scatter * 0.26f; exposed[idx + 2] += scatter * 0.04f
+          }
+        }
+      }
+    }
+
+    if (stock.mtfBlurSigma > 0.05f && min(w, h) >= 8) {
+      applyGelatinMtfDiffusionSync(exposed, w, h, stock.mtfBlurSigma)
+    }
+
+    val lumaMap = FloatArray(w * h)
+    for (i in 0 until w * h) {
+      lumaMap[i] = 0.25f * exposed[i * 3] + 0.62f * exposed[i * 3 + 1] + 0.13f * exposed[i * 3 + 2]
+    }
+    val localAvgLuma = boxBlurSync(lumaMap, w, h, max(1, min(w, h) / 360))
+
+    val out = FloatArray(w * h * 3)
+    val coordScale = (2400.0f * settings.filmFormat.refScale) / max(1.0f, max(w, h).toFloat())
+    val densityOffset = settings.scanDensity * 0.24f
+    val contrastGain = settings.scanContrast
+    val warmthR = 1f + settings.scanWarmth * 0.16f
+    val warmthB = 1f - settings.scanWarmth * 0.16f
+    val tintG = 1f - settings.scanTint * 0.12f
+
+    for (y in 0 until h) {
+      val gy = y.toFloat() * coordScale
+      for (x in 0 until w) {
+        val p = y * w + x
+        val idx = p * 3
+        val localDiff = (lumaMap[p] - localAvgLuma[p]).coerceIn(-0.45f, 0.45f)
+        val adjacencyBoost = 1f + localDiff * stock.adjacencyStrength
+        val (dR, dG, dB) = developExposedPixel(
+          gx = x.toFloat() * coordScale, gy = gy,
+          eR = exposed[idx], eG = exposed[idx + 1], eB = exposed[idx + 2],
+          adjacencyBoost = adjacencyBoost,
+          stock = stock, pp = pp,
+          densityOffset = densityOffset, contrastGain = contrastGain,
+          warmthR = warmthR, tintG = tintG, warmthB = warmthB,
+        )
+        out[idx] = dR; out[idx + 1] = dG; out[idx + 2] = dB
+      }
+    }
+    return out
   }
 
   // -------------------------------------------------------------------------
   // Core Physical Emulsion Math Helpers
   // -------------------------------------------------------------------------
 
-  private data class ChannelCurveSpec(
-    val toeR: Float,
-    val toeG: Float,
-    val toeB: Float,
-    val gammaR: Float,
-    val gammaG: Float,
-    val gammaB: Float,
-  )
+  private fun developExposedPixel(
+    gx: Float,
+    gy: Float,
+    eR: Float,
+    eG: Float,
+    eB: Float,
+    adjacencyBoost: Float,
+    stock: FilmStock,
+    pp: PushPullPhysics,
+    densityOffset: Float,
+    contrastGain: Float,
+    warmthR: Float,
+    tintG: Float,
+    warmthB: Float,
+  ): Triple<Float, Float, Float> {
+    return if (stock.isMonochrome) {
+      val panE = max(1e-5f, (stock.monochromeWeights[0] * eR + stock.monochromeWeights[1] * eG + stock.monochromeWeights[2] * eB) * adjacencyBoost)
+      val grain = simulateSilverCrystalNoisePhysical(gx, gy, 0, panE, pp.effGrainAmt, pp.effClump, stock.shadowGrainSuppression)
+      val developed = developCharacteristicCurve(panE * (1f + grain), stock, pp.effNegGamma, pp.effToe, 1f, 1f)
+      val toned = applyScannerGrade(developed, densityOffset, contrastGain, stock.baseFloor)
+      Triple(
+        (toned * stock.monochromePaperTone[0] * warmthR).coerceIn(0f, 1.25f),
+        (toned * stock.monochromePaperTone[1] * tintG).coerceIn(0f, 1.25f),
+        (toned * stock.monochromePaperTone[2] * warmthB).coerceIn(0f, 1.25f),
+      )
+    } else {
+      val adjR = max(1e-5f, eR * adjacencyBoost)
+      val adjG = max(1e-5f, eG * adjacencyBoost)
+      val adjB = max(1e-5f, eB * adjacencyBoost)
 
-  private fun channelCurveOffsets(stock: FilmStock): ChannelCurveSpec = ChannelCurveSpec(
-    toeR = stock.channelToe[0],
-    toeG = stock.channelToe[1],
-    toeB = stock.channelToe[2],
-    gammaR = stock.channelGamma[0],
-    gammaG = stock.channelGamma[1],
-    gammaB = stock.channelGamma[2],
-  )
+      val sharedClump = simulateSilverCrystalNoisePhysical(gx, gy, 17, (adjR + adjG + adjB) * 0.333f, pp.effGrainAmt * 0.55f, pp.effClump, stock.shadowGrainSuppression)
+      val gR = sharedClump + simulateSilverCrystalNoisePhysical(gx, gy, 1, adjR, pp.effGrainAmt * 0.62f, pp.effClump, stock.shadowGrainSuppression)
+      val gG = sharedClump + simulateSilverCrystalNoisePhysical(gx, gy, 2, adjG, pp.effGrainAmt * 0.52f, pp.effClump, stock.shadowGrainSuppression)
+      val gB = sharedClump + simulateSilverCrystalNoisePhysical(gx, gy, 3, adjB, pp.effGrainAmt * 0.72f, pp.effClump, stock.shadowGrainSuppression)
 
-  private fun monochromeSpectralWeights(stock: FilmStock): Triple<Float, Float, Float> =
-    Triple(stock.monochromeWeights[0], stock.monochromeWeights[1], stock.monochromeWeights[2])
+      val hR = developCharacteristicCurve(adjR * (1f + gR), stock, pp.effNegGamma, pp.effToe, stock.channelToe[0], stock.channelGamma[0])
+      val hG = developCharacteristicCurve(adjG * (1f + gG), stock, pp.effNegGamma, pp.effToe, stock.channelToe[1], stock.channelGamma[1])
+      val hB = developCharacteristicCurve(adjB * (1f + gB), stock, pp.effNegGamma, pp.effToe, stock.channelToe[2], stock.channelGamma[2])
 
-  private fun monochromePaperTone(stock: FilmStock): Triple<Float, Float, Float> =
-    Triple(stock.monochromePaperTone[0], stock.monochromePaperTone[1], stock.monochromePaperTone[2])
+      // Subtractive CMY optical density DIR coupler color separation (deepens vivid colors organically)
+      val (cR, cG, cB) = applyCmyDensityDirCouplers(hR, hG, hB, stock)
+      // Scanner color inversion matrix
+      val (mR, mG, mB) = applyScannerColorMatrix(cR, cG, cB, stock)
+      // Gentle residual linear chroma trim
+      val residSat = 1f + (stock.saturationBoost - 1f) * 0.45f
+      val (satR, satG, satB) = applyChroma(mR, mG, mB, residSat)
 
-  private fun spectralSensitivityMatrix(stock: FilmStock): FloatArray = stock.spectralMatrix
+      val baseR = applyScannerGrade(satR, densityOffset, contrastGain, stock.baseFloor) * warmthR
+      val baseG = applyScannerGrade(satG, densityOffset, contrastGain, stock.baseFloor) * tintG
+      val baseB = applyScannerGrade(satB, densityOffset, contrastGain, stock.baseFloor) * warmthB
+      applyStockToneCharacter(baseR, baseG, baseB, stock)
+    }
+  }
+
+  /**
+   * Subtractive CMY optical density & DIR coupler model:
+   * Converts linear transmittance -> Beer-Lambert optical density D = -log10(T),
+   * applies inter-layer DIR density contrast (preserving neutral gray exactly), and converts back via 10^-D.
+   */
+  private fun applyCmyDensityDirCouplers(
+    r: Float,
+    g: Float,
+    b: Float,
+    stock: FilmStock,
+  ): Triple<Float, Float, Float> {
+    val dC = -log10(max(0.002f, r))
+    val dM = -log10(max(0.002f, g))
+    val dY = -log10(max(0.002f, b))
+    val dAvg = (dC + dM + dY) * 0.33333334f
+    val dirBoost = 1.0f + stock.dirCouplerStrength * max(0.0f, stock.saturationBoost - 0.65f)
+    val dC2 = max(0.0f, dAvg + (dC - dAvg) * dirBoost)
+    val dM2 = max(0.0f, dAvg + (dM - dAvg) * dirBoost)
+    val dY2 = max(0.0f, dAvg + (dY - dAvg) * dirBoost)
+    return Triple(
+      10.0f.pow(-dC2),
+      10.0f.pow(-dM2),
+      10.0f.pow(-dY2),
+    )
+  }
 
   private fun applyScannerColorMatrix(r: Float, g: Float, b: Float, stock: FilmStock): Triple<Float, Float, Float> {
     val sc = stock.scannerMatrix
@@ -640,7 +770,7 @@ object SilverHalidePhysicsEngine {
   }
 
   private fun applyChroma(r: Float, g: Float, b: Float, satBoost: Float): Triple<Float, Float, Float> {
-    if (abs(satBoost - 1f) < 0.005f) return Triple(r, g, b)
+    if (abs(satBoost - 1f) < 0.001f) return Triple(r, g, b)
     val luma = 0.2126f * r + 0.7152f * g + 0.0722f * b
     return Triple(
       max(0f, luma + (r - luma) * satBoost),
@@ -662,87 +792,21 @@ object SilverHalidePhysicsEngine {
     )
   }
 
-  /**
-   * Pure deterministic single-pixel pipeline exposed for cross-platform Kotlin/Swift golden parity tests.
-   */
-  fun developSinglePixelForParity(
-    x: Int,
-    y: Int,
-    rawR: Float,
-    rawG: Float,
-    rawB: Float,
-    settings: DevelopSettings,
-  ): Triple<Float, Float, Float> {
-    val stock = settings.stock
-    val evGain = 2.0.pow(settings.exposureEv.toDouble()).toFloat()
-    val sm = stock.spectralMatrix
-    val lr = max(0f, rawR * evGain)
-    val lg = max(0f, rawG * evGain)
-    val lb = max(0f, rawB * evGain)
-    val eR = max(1e-5f, sm[0] * lr + sm[1] * lg + sm[2] * lb)
-    val eG = max(1e-5f, sm[3] * lr + sm[4] * lg + sm[5] * lb)
-    val eB = max(1e-5f, sm[6] * lr + sm[7] * lg + sm[8] * lb)
-
-    val grainAmt = stock.grainScale * settings.grainIntensity
-    val densityOffset = settings.scanDensity * 0.24f
-    val contrastGain = settings.scanContrast
-    val warmthR = 1f + settings.scanWarmth * 0.16f
-    val warmthB = 1f - settings.scanWarmth * 0.16f
-    val tintG = 1f - settings.scanTint * 0.12f
-
-    return if (stock.isMonochrome) {
-      val (wR, wG, wB) = monochromeSpectralWeights(stock)
-      val panE = max(1e-5f, wR * eR + wG * eG + wB * eB)
-      val grain = simulateSilverCrystalNoise(x, y, 0, panE, grainAmt, stock.grainClumping, stock.shadowGrainSuppression)
-      val dev = developCharacteristicCurve(panE * (1f + grain), stock, 1f, 1f)
-      val toned = applyScannerGrade(dev, densityOffset, contrastGain, stock.baseFloor)
-      val (pR, pG, pB) = monochromePaperTone(stock)
-      Triple(
-        (toned * pR * warmthR).coerceIn(0f, 1.25f),
-        (toned * pG * tintG).coerceIn(0f, 1.25f),
-        (toned * pB * warmthB).coerceIn(0f, 1.25f),
-      )
-    } else {
-      val sharedClump = simulateSilverCrystalNoise(x, y, 17, (eR + eG + eB) * 0.333f, grainAmt * 0.55f, stock.grainClumping, stock.shadowGrainSuppression)
-      val gR = sharedClump + simulateSilverCrystalNoise(x, y, 1, eR, grainAmt * 0.62f, stock.grainClumping, stock.shadowGrainSuppression)
-      val gG = sharedClump + simulateSilverCrystalNoise(x, y, 2, eG, grainAmt * 0.52f, stock.grainClumping, stock.shadowGrainSuppression)
-      val gB = sharedClump + simulateSilverCrystalNoise(x, y, 3, eB, grainAmt * 0.72f, stock.grainClumping, stock.shadowGrainSuppression)
-
-      val (tR, tG, tB, gmR, gmG, gmB) = channelCurveOffsets(stock)
-      val hR = developCharacteristicCurve(eR * (1f + gR), stock, tR, gmR)
-      val hG = developCharacteristicCurve(eG * (1f + gG), stock, tG, gmG)
-      val hB = developCharacteristicCurve(eB * (1f + gB), stock, tB, gmB)
-
-      val (mR, mG, mB) = applyScannerColorMatrix(hR, hG, hB, stock)
-      val (satR, satG, satB) = applyChroma(mR, mG, mB, stock.saturationBoost)
-      val baseR = applyScannerGrade(satR, densityOffset, contrastGain, stock.baseFloor) * warmthR
-      val baseG = applyScannerGrade(satG, densityOffset, contrastGain, stock.baseFloor) * tintG
-      val baseB = applyScannerGrade(satB, densityOffset, contrastGain, stock.baseFloor) * warmthB
-      applyStockToneCharacter(baseR, baseG, baseB, stock)
-    }
-  }
-
-  /**
-   * Datasheet-calibrated two-stage sensitometric curve anchored at exact 18% middle gray (E = 0.18):
-   * - Color Negatives & B&W (C-41 / ECN-2 / Silver): Low-gamma negative H&D curve (wide highlight latitude)
-   *   projected onto a steep RA-4 / Silver Gelatin enlarger print paper curve (deep velvety blacks + soft highlight roll-off).
-   * - E-6 Slide Reversal (Velvia 50 / Ektachrome E100): Direct positive transmittance curve with steep native slope & deep D-max.
-   */
   private fun developCharacteristicCurve(
     exposure: Float,
     stock: FilmStock,
+    effNegGamma: Float,
+    effToeBase: Float,
     toeMult: Float,
     gammaMult: Float,
   ): Float {
     val e = max(1e-5f, exposure)
-    // Log10 exposure centered at exact 18% middle gray (log10(0.18) = -0.7447)
     val u = log10(e + 0.0018f) + 0.7447f
-    val toe = stock.toeStrength * toeMult
+    val toe = effToeBase * toeMult
     val shoulderSpread = if (u > 0f) (0.72f + stock.shoulderStrength * 0.34f) else 1.0f
 
-    return if (stock.process == com.halidelab.app.model.EmulsionProcess.E6_SLIDE) {
-      // Direct E-6 Slide positive transmittance curve (calibrated shadow latitude + rich D-max)
-      val slope = stock.negGamma * gammaMult * 1.12f
+    return if (stock.process == EmulsionProcess.E6_SLIDE) {
+      val slope = effNegGamma * gammaMult * 1.12f
       val centered = (u / shoulderSpread) * slope
       if (centered >= 0f) {
         (0.18f + 0.85f * (1f - exp(-centered * 1.28f))).coerceIn(0f, 1.15f)
@@ -750,11 +814,8 @@ object SilverHalidePhysicsEngine {
         (0.18f * exp(centered * (1.42f + toe * 0.72f))).coerceIn(0f, 1.15f)
       }
     } else {
-      // Stage A: Negative Film H&D Density (wide +4-stop shoulder for Portra / Vision3 / HP5+)
-      val negLog = 2.35f * stock.negGamma * gammaMult * (u / shoulderSpread)
+      val negLog = 2.35f * effNegGamma * gammaMult * (u / shoulderSpread)
       val negDensity = 1f / (1f + exp(-negLog))
-
-      // Stage B: RA-4 / Silver Gelatin Print Paper Characteristic Curve (anchored at 0.18 linear middle gray)
       val paperCentered = (negDensity - 0.50f) * stock.paperGamma * 2.15f
       if (paperCentered >= 0f) {
         (0.18f + 0.84f * (1f - exp(-paperCentered * 1.16f))).coerceIn(0f, 1.15f)
@@ -765,53 +826,57 @@ object SilverHalidePhysicsEngine {
   }
 
   private fun applyScannerGrade(v: Float, densityOffset: Float, contrast: Float, baseFloor: Float): Float {
-    // Pivot scanner contrast in linear light around 18% middle gray so shadows stay deeply anchored!
     val exposed = max(1e-5f, v * 2.0.pow(densityOffset * 3.5).toFloat())
     val contrasted = 0.18f * (exposed / 0.18f).pow(contrast)
     return max(baseFloor, contrasted)
   }
 
   /**
-   * Multi-size silver halide crystal population noise model anchored to published RMS / PGI granularity.
-   * Includes shadow grain suppression for Kodak DLT / T-Grain emulsions (Vision3 500T, Portra 400).
+   * Resolution-independent physical film-frame silver halide crystal noise.
+   * Coordinates (gx, gy) are normalized to the physical film frame so preview & full-res exports match identically!
    */
-  private fun simulateSilverCrystalNoise(
-    x: Int,
-    y: Int,
+  private fun simulateSilverCrystalNoisePhysical(
+    gx: Float,
+    gy: Float,
     layerSeed: Int,
     exposure: Float,
     grainAmt: Float,
     clumping: Float,
-    shadowSuppression: Float = 0f,
+    shadowSuppression: Float,
   ): Float {
     if (grainAmt <= 0.001f) return 0f
 
-    // 3 crystal population weights governed by Poisson photon hit probability (1 - exp(-k*E))
     val pFast = 1f - exp(-exposure * 9.5f)
     val pMed = 1f - exp(-exposure * 2.8f)
     val pFine = 1f - exp(-exposure * 0.75f)
 
-    // Variance of binomial silver development peaks around p*(1-p) -> natural organic grain envelope!
     val dltScale = 1f - shadowSuppression * exp(-exposure * 12f)
     val envFast = sqrt(max(0f, pFast * (1f - pFast * 0.72f))) * dltScale
     val envMed = sqrt(max(0f, pMed * (1f - pMed * 0.62f)))
     val envFine = sqrt(max(0f, pFine * (1f - pFine * 0.45f)))
 
-    // Fine single-pixel crystals
-    val nFine = gaussianHash(x, y, layerSeed)
-    // Medium 2x2 dye-cloud clumping
-    val nMed = gaussianHash(x shr 1, y shr 1, layerSeed + 31)
-    // Coarse 4x4 fast tabular crystal clusters
-    val nCoarse = gaussianHash(x shr 2, y shr 2, layerSeed + 67)
+    val nFine = sampleLatticeGaussian(gx, gy, layerSeed)
+    val nMed = sampleLatticeGaussian(gx * 0.5f, gy * 0.5f, layerSeed + 31)
+    val nCoarse = sampleLatticeGaussian(gx * 0.25f, gy * 0.25f, layerSeed + 67)
 
-    val combined = (nFine * envFine * 0.55f + nMed * envMed * (0.45f + clumping * 0.35f) + nCoarse * envFast * (0.28f + clumping * 0.42f))
+    val combined = nFine * envFine * 0.55f + nMed * envMed * (0.45f + clumping * 0.35f) + nCoarse * envFast * (0.28f + clumping * 0.42f)
     return (combined * 0.165f * grainAmt).coerceIn(-0.62f, 0.85f)
   }
 
-  /**
-   * Continuous sub-pixel crystal lattice & Voronoi-like tabular AgX grain simulator
-   * for the high-magnification Grain Microscope view.
-   */
+  private fun sampleLatticeGaussian(fx: Float, fy: Float, seed: Int): Float {
+    val ix = floor(fx).toInt()
+    val iy = floor(fy).toInt()
+    val tx = fx - ix
+    val ty = fy - iy
+    val g00 = gaussianHash(ix, iy, seed)
+    val g10 = gaussianHash(ix + 1, iy, seed)
+    val g01 = gaussianHash(ix, iy + 1, seed)
+    val g11 = gaussianHash(ix + 1, iy + 1, seed)
+    val v = (g00 * (1f - tx) + g10 * tx) * (1f - ty) + (g01 * (1f - tx) + g11 * tx) * ty
+    val comp = 1.0f + 0.72f * (tx * (1f - tx) + ty * (1f - ty))
+    return v * comp
+  }
+
   private fun microCrystalField(
     filmX: Float,
     filmY: Float,
@@ -822,40 +887,31 @@ object SilverHalidePhysicsEngine {
     zoomFreq: Float,
   ): Float {
     if (grainAmt <= 0.001f) return 0f
-
-    // 3 physical crystal layers rendered with continuous smooth-stepped dye clouds
     val coarse = smoothCrystalLayer(filmX * 0.65f, filmY * 0.65f, seed + 13)
     val medium = smoothCrystalLayer(filmX * 1.45f, filmY * 1.45f, seed + 41)
     val fine = smoothCrystalLayer(filmX * 3.1f, filmY * 3.1f, seed + 97)
-
-    // Physical silver grain envelope: shadows = sparse large grains; midtones = rich dye clouds; highlights = tight fine matrix
     val shadowFactor = exp(-exposure * 4.5f)
     val midFactor = (exposure * 3.2f) * exp(-exposure * 1.3f)
     val highFactor = 1f - exp(-exposure * 1.6f)
-
-    // Threshold tabular crystals so individual silver grains visibly "pop" under the microscope
     val coarseCrystal = if (coarse > 0.25f - shadowFactor * 0.15f) coarse else coarse * 0.35f
     val rawField = coarseCrystal * (0.34f + shadowFactor * 0.48f + clumping * 0.25f) +
       medium * (0.42f + midFactor * 0.55f) +
       fine * (0.28f + highFactor * 0.32f)
-
-    val zoomBoost = (0.85f + min(1.0f, zoomFreq / 10f) * 0.55f)
+    val zoomBoost = 0.85f + min(1.0f, zoomFreq / 10f) * 0.55f
     return (rawField * 0.28f * grainAmt * zoomBoost).coerceIn(-0.72f, 0.95f)
   }
 
   private fun smoothCrystalLayer(x: Float, y: Float, seed: Int): Float {
-    val ix = kotlin.math.floor(x).toInt()
-    val iy = kotlin.math.floor(y).toInt()
+    val ix = floor(x).toInt()
+    val iy = floor(y).toInt()
     val fx = x - ix
     val fy = y - iy
     val ux = fx * fx * (3f - 2f * fx)
     val uy = fy * fy * (3f - 2f * fy)
-
     val a = hashFloat(ix, iy, seed)
     val b = hashFloat(ix + 1, iy, seed)
     val c = hashFloat(ix, iy + 1, seed)
     val d = hashFloat(ix + 1, iy + 1, seed)
-
     val interp = (a * (1f - ux) + b * ux) * (1f - uy) + (c * (1f - ux) + d * ux) * uy
     return interp * 2f - 1f
   }
@@ -868,7 +924,6 @@ object SilverHalidePhysicsEngine {
   }
 
   private fun gaussianHash(x: Int, y: Int, seed: Int): Float {
-    // Fast Irwin-Hall approximation of standard normal N(0,1) using 3 uniform hashes
     val u1 = hashFloat(x, y, seed)
     val u2 = hashFloat(x + 19, y - 7, seed + 101)
     val u3 = hashFloat(x - 13, y + 23, seed + 211)
@@ -884,18 +939,10 @@ object SilverHalidePhysicsEngine {
     val y1 = min(h - 1, y0 + 1)
     val tx = fx - x0
     val ty = fy - y0
-
-    val i00 = (y0 * w + x0) * 3
-    val i10 = (y0 * w + x1) * 3
-    val i01 = (y1 * w + x0) * 3
-    val i11 = (y1 * w + x1) * 3
+    val i00 = (y0 * w + x0) * 3; val i10 = (y0 * w + x1) * 3
+    val i01 = (y1 * w + x0) * 3; val i11 = (y1 * w + x1) * 3
     val src = img.rgb
-
-    val w00 = (1f - tx) * (1f - ty)
-    val w10 = tx * (1f - ty)
-    val w01 = (1f - tx) * ty
-    val w11 = tx * ty
-
+    val w00 = (1f - tx) * (1f - ty); val w10 = tx * (1f - ty); val w01 = (1f - tx) * ty; val w11 = tx * ty
     return Triple(
       src[i00] * w00 + src[i10] * w10 + src[i01] * w01 + src[i11] * w11,
       src[i00 + 1] * w00 + src[i10 + 1] * w10 + src[i01 + 1] * w01 + src[i11 + 1] * w11,
@@ -903,16 +950,126 @@ object SilverHalidePhysicsEngine {
     )
   }
 
-  private suspend fun separableExponentialBlur(
+  /**
+   * Per-layer gelatin optical MTF diffusion (separable 3-tap [0.25, 0.50, 0.25]):
+   * Bottom red emulsion layer diffuses slightly more than green, which diffuses more than top blue layer.
+   */
+  private suspend fun applyGelatinMtfDiffusionParallel(
+    rgb: FloatArray,
+    w: Int,
+    h: Int,
+    mtfSigma: Float,
+    workers: Int,
+  ) {
+    val step = max(1, (max(w, h) / 2600f).roundToInt())
+    val alphaR = min(0.32f, mtfSigma * 0.28f)
+    val alphaG = min(0.20f, mtfSigma * 0.16f)
+    val alphaB = min(0.10f, mtfSigma * 0.07f)
+    val temp = FloatArray(w * h * 3)
+
+    parallelRows(h, workers) { yStart, yEnd ->
+      for (y in yStart until yEnd) {
+        val row = y * w
+        for (x in 0 until w) {
+          val xm = max(0, x - step)
+          val xp = min(w - 1, x + step)
+          val iL = (row + xm) * 3; val iC = (row + x) * 3; val iR = (row + xp) * 3
+          temp[iC] = 0.25f * rgb[iL] + 0.50f * rgb[iC] + 0.25f * rgb[iR]
+          temp[iC + 1] = 0.25f * rgb[iL + 1] + 0.50f * rgb[iC + 1] + 0.25f * rgb[iR + 1]
+          temp[iC + 2] = 0.25f * rgb[iL + 2] + 0.50f * rgb[iC + 2] + 0.25f * rgb[iR + 2]
+        }
+      }
+    }
+
+    parallelRows(h, workers) { yStart, yEnd ->
+      for (y in yStart until yEnd) {
+        val ym = max(0, y - step)
+        val yp = min(h - 1, y + step)
+        for (x in 0 until w) {
+          val iU = (ym * w + x) * 3; val iC = (y * w + x) * 3; val iD = (yp * w + x) * 3
+          val bR = 0.25f * temp[iU] + 0.50f * temp[iC] + 0.25f * temp[iD]
+          val bG = 0.25f * temp[iU + 1] + 0.50f * temp[iC + 1] + 0.25f * temp[iD + 1]
+          val bB = 0.25f * temp[iU + 2] + 0.50f * temp[iC + 2] + 0.25f * temp[iD + 2]
+          rgb[iC] = rgb[iC] * (1f - alphaR) + bR * alphaR
+          rgb[iC + 1] = rgb[iC + 1] * (1f - alphaG) + bG * alphaG
+          rgb[iC + 2] = rgb[iC + 2] * (1f - alphaB) + bB * alphaB
+        }
+      }
+    }
+  }
+
+  private fun applyGelatinMtfDiffusionSync(rgb: FloatArray, w: Int, h: Int, mtfSigma: Float) {
+    val step = max(1, (max(w, h) / 2600f).roundToInt())
+    val alphaR = min(0.32f, mtfSigma * 0.28f)
+    val alphaG = min(0.20f, mtfSigma * 0.16f)
+    val alphaB = min(0.10f, mtfSigma * 0.07f)
+    val temp = FloatArray(w * h * 3)
+    for (y in 0 until h) {
+      val row = y * w
+      for (x in 0 until w) {
+        val xm = max(0, x - step); val xp = min(w - 1, x + step)
+        val iL = (row + xm) * 3; val iC = (row + x) * 3; val iR = (row + xp) * 3
+        temp[iC] = 0.25f * rgb[iL] + 0.50f * rgb[iC] + 0.25f * rgb[iR]
+        temp[iC + 1] = 0.25f * rgb[iL + 1] + 0.50f * rgb[iC + 1] + 0.25f * rgb[iR + 1]
+        temp[iC + 2] = 0.25f * rgb[iL + 2] + 0.50f * rgb[iC + 2] + 0.25f * rgb[iR + 2]
+      }
+    }
+    for (y in 0 until h) {
+      val ym = max(0, y - step); val yp = min(h - 1, y + step)
+      for (x in 0 until w) {
+        val iU = (ym * w + x) * 3; val iC = (y * w + x) * 3; val iD = (yp * w + x) * 3
+        val bR = 0.25f * temp[iU] + 0.50f * temp[iC] + 0.25f * temp[iD]
+        val bG = 0.25f * temp[iU + 1] + 0.50f * temp[iC + 1] + 0.25f * temp[iD + 1]
+        val bB = 0.25f * temp[iU + 2] + 0.50f * temp[iC + 2] + 0.25f * temp[iD + 2]
+        rgb[iC] = rgb[iC] * (1f - alphaR) + bR * alphaR
+        rgb[iC + 1] = rgb[iC + 1] * (1f - alphaG) + bG * alphaG
+        rgb[iC + 2] = rgb[iC + 2] * (1f - alphaB) + bB * alphaB
+      }
+    }
+  }
+
+  private suspend fun separableExponentialBlur3Pass(
     src: FloatArray,
     w: Int,
     h: Int,
     radius: Int,
     workers: Int,
   ): FloatArray {
-    // 2-pass sliding-window box blur approximates an optical scattering PSF in O(N) time regardless of radius!
-    val pass1 = boxBlurFast(src, w, h, radius, workers)
-    return boxBlurFast(pass1, w, h, max(1, (radius * 0.72f).roundToInt()), workers)
+    // 3-pass sliding-window blur converges to a smooth circular Gaussian-exponential PSF in O(N) time
+    val p1 = boxBlurFast(src, w, h, radius, workers)
+    val p2 = boxBlurFast(p1, w, h, max(1, (radius * 0.72f).roundToInt()), workers)
+    return boxBlurFast(p2, w, h, max(1, (radius * 0.52f).roundToInt()), workers)
+  }
+
+  private fun boxBlur3PassSync(src: FloatArray, w: Int, h: Int, radius: Int): FloatArray {
+    val p1 = boxBlurSync(src, w, h, radius)
+    val p2 = boxBlurSync(p1, w, h, max(1, (radius * 0.72f).roundToInt()))
+    return boxBlurSync(p2, w, h, max(1, (radius * 0.52f).roundToInt()))
+  }
+
+  private fun boxBlurSync(src: FloatArray, w: Int, h: Int, radius: Int): FloatArray {
+    val r = max(1, radius)
+    val inv = 1f / (2 * r + 1)
+    val temp = FloatArray(w * h)
+    val out = FloatArray(w * h)
+    for (y in 0 until h) {
+      val row = y * w
+      var sum = src[row] * (r + 1)
+      for (i in 1..r) sum += src[row + min(w - 1, i)]
+      for (x in 0 until w) {
+        temp[row + x] = sum * inv
+        sum += src[row + min(w - 1, x + r + 1)] - src[row + max(0, x - r)]
+      }
+    }
+    for (x in 0 until w) {
+      var sum = temp[x] * (r + 1)
+      for (i in 1..r) sum += temp[min(h - 1, i) * w + x]
+      for (y in 0 until h) {
+        out[y * w + x] = sum * inv
+        sum += temp[min(h - 1, y + r + 1) * w + x] - temp[max(0, y - r) * w + x]
+      }
+    }
+    return out
   }
 
   private suspend fun boxBlurFast(
@@ -927,35 +1084,25 @@ object SilverHalidePhysicsEngine {
     val temp = FloatArray(w * h)
     val out = FloatArray(w * h)
 
-    // Horizontal pass
     parallelRows(h, workers) { yStart, yEnd ->
       for (y in yStart until yEnd) {
         val row = y * w
         var sum = src[row] * (r + 1)
-        for (i in 1..r) {
-          sum += src[row + min(w - 1, i)]
-        }
+        for (i in 1..r) sum += src[row + min(w - 1, i)]
         for (x in 0 until w) {
           temp[row + x] = sum * inv
-          val addX = min(w - 1, x + r + 1)
-          val remX = max(0, x - r)
-          sum += src[row + addX] - src[row + remX]
+          sum += src[row + min(w - 1, x + r + 1)] - src[row + max(0, x - r)]
         }
       }
     }
 
-    // Vertical pass
     parallelRows(w, workers) { xStart, xEnd ->
       for (x in xStart until xEnd) {
         var sum = temp[x] * (r + 1)
-        for (i in 1..r) {
-          sum += temp[min(h - 1, i) * w + x]
-        }
+        for (i in 1..r) sum += temp[min(h - 1, i) * w + x]
         for (y in 0 until h) {
           out[y * w + x] = sum * inv
-          val addY = min(h - 1, y + r + 1)
-          val remY = max(0, y - r)
-          sum += temp[addY * w + x] - temp[remY * w + x]
+          sum += temp[min(h - 1, y + r + 1) * w + x] - temp[max(0, y - r) * w + x]
         }
       }
     }

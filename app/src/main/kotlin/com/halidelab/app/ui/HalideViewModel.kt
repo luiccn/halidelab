@@ -8,9 +8,11 @@ import com.halidelab.app.camera.CapturedNegativeResult
 import com.halidelab.app.data.DarkroomRepository
 import com.halidelab.app.engine.MicroscopeResult
 import com.halidelab.app.model.DevelopSettings
+import com.halidelab.app.model.FilmFormat
 import com.halidelab.app.model.FilmFrame
 import com.halidelab.app.model.FilmStock
 import com.halidelab.app.model.MicroscopeChannel
+import com.halidelab.app.model.OpticalFilter
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -42,6 +44,12 @@ class HalideViewModel(application: Application) : AndroidViewModel(application) 
   private val _selectedStock = MutableStateFlow(FilmStock.defaultStock)
   val selectedStock: StateFlow<FilmStock> = _selectedStock.asStateFlow()
 
+  private val _selectedOpticalFilter = MutableStateFlow(OpticalFilter.NONE)
+  val selectedOpticalFilter: StateFlow<OpticalFilter> = _selectedOpticalFilter.asStateFlow()
+
+  private val _selectedFilmFormat = MutableStateFlow(FilmFormat.FULL_FRAME_35MM)
+  val selectedFilmFormat: StateFlow<FilmFormat> = _selectedFilmFormat.asStateFlow()
+
   private val _backStack = MutableStateFlow<List<HalideRoute>>(listOf(HalideRoute.Camera))
   val backStack: StateFlow<List<HalideRoute>> = _backStack.asStateFlow()
 
@@ -53,6 +61,14 @@ class HalideViewModel(application: Application) : AndroidViewModel(application) 
 
   fun selectStock(stock: FilmStock) {
     _selectedStock.value = stock
+  }
+
+  fun selectOpticalFilter(filter: OpticalFilter) {
+    _selectedOpticalFilter.value = filter
+  }
+
+  fun selectFilmFormat(format: FilmFormat) {
+    _selectedFilmFormat.value = format
   }
 
   fun navigateTo(route: HalideRoute) {
@@ -86,6 +102,8 @@ class HalideViewModel(application: Application) : AndroidViewModel(application) 
         rawFile = result.file,
         isRawDng = result.isRawDng,
         stock = _selectedStock.value,
+        opticalFilter = _selectedOpticalFilter.value,
+        filmFormat = _selectedFilmFormat.value,
         iso = result.iso,
         shutterNs = result.shutterNs,
         evBias = result.evBias,

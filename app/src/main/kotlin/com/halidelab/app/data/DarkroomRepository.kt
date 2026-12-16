@@ -14,10 +14,12 @@ import com.halidelab.app.engine.RawNegativeDecoder
 import com.halidelab.app.engine.SilverHalidePhysicsEngine
 import com.halidelab.app.engine.Tiff32Writer
 import com.halidelab.app.model.DevelopSettings
+import com.halidelab.app.model.FilmFormat
 import com.halidelab.app.model.FilmFrame
 import com.halidelab.app.model.FilmStock
 import com.halidelab.app.model.FrameStatus
 import com.halidelab.app.model.MicroscopeChannel
+import com.halidelab.app.model.OpticalFilter
 import com.halidelab.app.model.SourceType
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -179,6 +181,8 @@ class DarkroomRepository(private val context: Context) {
     rawFile: File,
     isRawDng: Boolean,
     stock: FilmStock,
+    opticalFilter: OpticalFilter = OpticalFilter.NONE,
+    filmFormat: FilmFormat = FilmFormat.FULL_FRAME_35MM,
     iso: Int?,
     shutterNs: Long?,
     evBias: Float,
@@ -201,7 +205,11 @@ class DarkroomRepository(private val context: Context) {
       cropZoomFactor = cropZoomFactor,
       cameraModel = cameraModel,
       isRawNegative = isRawDng,
-      settings = DevelopSettings(stock = stock),
+      settings = DevelopSettings(
+        stock = stock,
+        opticalFilter = opticalFilter,
+        filmFormat = filmFormat,
+      ),
       status = FrameStatus.QUEUED,
       stageLabel = "Queued for darkroom",
       etaSeconds = 8,

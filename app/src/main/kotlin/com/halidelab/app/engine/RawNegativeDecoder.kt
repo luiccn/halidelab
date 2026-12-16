@@ -249,6 +249,7 @@ object RawNegativeDecoder {
       val orientation = readIntTag(raf, ifd0[0x0112], order)?.firstOrNull() ?: 1
       val asShotNeutral = readRationalTag(raf, ifd0[0xC628], order)
       val colorMatrix1 = readRationalTag(raf, ifd0[0xC621], order)
+      val colorMatrix2 = readRationalTag(raf, ifd0[0xC622], order)
       val cameraModel = readAsciiTag(raf, ifd0[0x0110])
 
       // Locate CFA raw IFD (either IFD0 itself or one of SubIFDs)
@@ -269,9 +270,18 @@ object RawNegativeDecoder {
       val bps = readIntTag(raf, rawIfd[0x0102], order)?.firstOrNull() ?: return null
       if (bps != 16 && bps != 12 && bps != 14 && bps != 10) return null
 
-      val stripOffsets = readIntTag(raf, rawIfd[0x0111], order) ?: return null
-      val stripByteCounts = readIntTag(raf, rawIfd[0x0117], order) ?: return null
+      val stripOffsets = readIntTag(raf, rawIfd[0x0111], order)
+      val stripByteCounts = readIntTag(raf, rawIfd[0x0117], order)
       val rowsPerStrip = readIntTag(raf, rawIfd[0x0116], order)?.firstOrNull() ?: rawH
+
+      val tileW = readIntTag(raf, rawIfd[0x0142], order)?.firstOrNull()
+      val tileH = readIntTag(raf, rawIfd[0x0143], order)?.firstOrNull()
+      val tileOffsets = readIntTag(raf, rawIfd[0x0144], order)
+      val tileByteCounts = readIntTag(raf, rawIfd[0x0145], order)
+
+      val hasStrips = stripOffsets != null && stripByteCounts != null
+      val hasTiles = tileW != null && tileH != null && tileOffsets != null && tileByteCounts != null
+      if (!hasStrips && !hasTiles) return null
 
       val cfaPattern = readBytesTag(raf, rawIfd[0x828E]) ?: byteArrayOf(0, 1, 1, 2)
       val blackLevel = readRationalOrIntTag(raf, rawIfd[0xC61A], order)
@@ -281,63 +291,88 @@ object RawNegativeDecoder {
         ?: readIntTag(raf, ifd0[0xC61D], order)?.firstOrNull()
         ?: ((1 shl bps) - 1)).toFloat()
 
-      // Read raw Bayer plane into float array normalized to [0..~4]
+      // Read raw Bayer plane into float array (supports both Strip and Tiled uncompressed DNGs)
       val bayer = FloatArray(rawW * rawH)
-      val rowStrideBytes = if (bps == 16) rawW * 2 else (rawW * bps + 7) / 8
       val isLittle = order == ByteOrder.LITTLE_ENDIAN
 
-      var currentRow = 0
-      for (s in stripOffsets.indices) {
-        val offset = stripOffsets[s].toLong() and 0xFFFFFFFFL
-        val count = stripByteCounts.getOrElse(s) { rowsPerStrip * rowStrideBytes }
-        val stripData = ByteArray(count)
-        raf.seek(offset)
-        raf.readFully(stripData)
-
-        val rowsInStrip = min(rowsPerStrip, rawH - currentRow)
+      fun unpackBlock(blockData: ByteArray, dstX0: Int, dstY0: Int, blockW: Int, blockH: Int) {
+        val copyW = min(blockW, rawW - dstX0)
+        val copyH = min(blockH, rawH - dstY0)
         if (bps == 16) {
-          val bb = ByteBuffer.wrap(stripData).order(order)
-          for (r in 0 until rowsInStrip) {
-            val y = currentRow + r
+          val bb = ByteBuffer.wrap(blockData).order(order)
+          for (r in 0 until copyH) {
+            val y = dstY0 + r
             val rowBase = y * rawW
-            for (x in 0 until rawW) {
+            val srcRowByteOff = r * blockW * 2
+            if (srcRowByteOff + copyW * 2 > blockData.size) break
+            bb.position(srcRowByteOff)
+            for (c in 0 until copyW) {
+              val x = dstX0 + c
               val rawVal = bb.short.toInt() and 0xFFFF
-              val bl = blackLevel[((y and 1) shl 1) or (x and 1) % blackLevel.size]
+              val bl = blackLevel[(((y and 1) shl 1) or (x and 1)) % blackLevel.size]
               bayer[rowBase + x] = max(0f, (rawVal - bl) / max(1f, whiteLevel - bl))
             }
           }
-        } else if (bps == 10 || bps == 12 || bps == 14) {
-          // Packed bit-stream unpacking (MSB or LSB packed)
-          var bitPos = 0
+        } else {
           val mask = (1 shl bps) - 1
-          for (r in 0 until rowsInStrip) {
-            val y = currentRow + r
+          val rowBits = blockW * bps
+          for (r in 0 until copyH) {
+            val y = dstY0 + r
             val rowBase = y * rawW
-            for (x in 0 until rawW) {
+            var bitPos = r * rowBits
+            for (c in 0 until copyW) {
+              val x = dstX0 + c
               val byteIdx = bitPos ushr 3
               val bitOff = bitPos and 7
-              if (byteIdx + 2 >= stripData.size) break
+              if (byteIdx + 2 >= blockData.size) break
               val packed = if (isLittle) {
-                (stripData[byteIdx].toInt() and 0xFF) or
-                  ((stripData[byteIdx + 1].toInt() and 0xFF) shl 8) or
-                  ((stripData[byteIdx + 2].toInt() and 0xFF) shl 16)
+                (blockData[byteIdx].toInt() and 0xFF) or
+                  ((blockData[byteIdx + 1].toInt() and 0xFF) shl 8) or
+                  ((blockData[byteIdx + 2].toInt() and 0xFF) shl 16)
               } else {
-                ((stripData[byteIdx].toInt() and 0xFF) shl 16) or
-                  ((stripData[byteIdx + 1].toInt() and 0xFF) shl 8) or
-                  (stripData[byteIdx + 2].toInt() and 0xFF)
+                ((blockData[byteIdx].toInt() and 0xFF) shl 16) or
+                  ((blockData[byteIdx + 1].toInt() and 0xFF) shl 8) or
+                  (blockData[byteIdx + 2].toInt() and 0xFF)
               }
-              val rawVal = if (isLittle) {
-                (packed ushr bitOff) and mask
-              } else {
-                (packed ushr (24 - bps - bitOff)) and mask
-              }
+              val rawVal = if (isLittle) (packed ushr bitOff) and mask else (packed ushr (24 - bps - bitOff)) and mask
               bitPos += bps
               val bl = blackLevel[(((y and 1) shl 1) or (x and 1)) % blackLevel.size]
               bayer[rowBase + x] = max(0f, (rawVal - bl) / max(1f, whiteLevel - bl))
             }
           }
         }
-        currentRow += rowsInStrip
+      }
+
+      if (hasStrips) {
+        val sOffs = stripOffsets
+        val sCnts = stripByteCounts
+        val rowStrideBytes = if (bps == 16) rawW * 2 else (rawW * bps + 7) / 8
+        var currentRow = 0
+        for (s in sOffs.indices) {
+          val offset = sOffs[s].toLong() and 0xFFFFFFFFL
+          val count = sCnts.getOrElse(s) { rowsPerStrip * rowStrideBytes }
+          val stripData = ByteArray(count)
+          raf.seek(offset)
+          raf.readFully(stripData)
+          val rowsInStrip = min(rowsPerStrip, rawH - currentRow)
+          unpackBlock(stripData, 0, currentRow, rawW, rowsInStrip)
+          currentRow += rowsInStrip
+        }
+      } else {
+        val tw = tileW!!; val th = tileH!!
+        val tOffs = tileOffsets!!; val tCnts = tileByteCounts!!
+        val tilesAcross = (rawW + tw - 1) / tw
+        for (t in tOffs.indices) {
+          val tx = (t % tilesAcross) * tw
+          val ty = (t / tilesAcross) * th
+          if (ty >= rawH) break
+          val offset = tOffs[t].toLong() and 0xFFFFFFFFL
+          val count = tCnts[t]
+          val tileData = ByteArray(count)
+          raf.seek(offset)
+          raf.readFully(tileData)
+          unpackBlock(tileData, tx, ty, tw, th)
+        }
       }
 
       // Compute white-balance gains from AsShotNeutral (default daylight neutral)
@@ -443,8 +478,16 @@ object RawNegativeDecoder {
         }
       }
 
-      // Apply camera-to-linear-sRGB color matrix if ColorMatrix1 is present
-      val camToSrgb = computeCameraToLinearSrgbMatrix(colorMatrix1)
+      // Apply camera-to-linear-sRGB color matrix (interpolating ColorMatrix1 + ColorMatrix2 when dual-illuminant)
+      val blendedMatrix = if (colorMatrix1 != null && colorMatrix2 != null && colorMatrix1.size >= 9 && colorMatrix2.size >= 9) {
+        // Estimate daylight vs tungsten blend from R/B white balance ratio
+        val rbRatio = (wbB / max(0.2f, wbR)).coerceIn(0.4f, 1.8f)
+        val t = ((rbRatio - 0.55f) / 0.75f).coerceIn(0f, 1f)
+        FloatArray(9) { idx -> colorMatrix1[idx] * (1f - t) + colorMatrix2[idx] * t }
+      } else {
+        colorMatrix1
+      }
+      val camToSrgb = computeCameraToLinearSrgbMatrix(blendedMatrix)
       var maxPeak = 0.001f
       var sumLuma = 0.0
       val countPx = demosaicedW * demosaicedH

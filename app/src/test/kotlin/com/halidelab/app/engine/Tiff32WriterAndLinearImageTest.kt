@@ -13,11 +13,16 @@ class Tiff32WriterAndLinearImageTest {
 
   @Test
   fun allFilmStocksCoverExpectedFamiliesAndValidPhysics() {
-    assertEquals(10, FilmStock.entries.size)
+    assertEquals(15, FilmStock.entries.size)
     assertTrue(FilmStock.entries.any { it.id == "KODAK_PORTRA_400" })
+    assertTrue(FilmStock.entries.any { it.id == "KODAK_EKTAR_100" })
+    assertTrue(FilmStock.entries.any { it.id == "KODAK_VISION3_250D" })
+    assertTrue(FilmStock.entries.any { it.id == "FUJI_PRO_400H" })
     assertTrue(FilmStock.entries.any { it.id == "FUJI_VELVIA_50" })
+    assertTrue(FilmStock.entries.any { it.id == "KODAK_DOUBLE_X_5222" })
     assertTrue(FilmStock.entries.any { it.id == "KODAK_TRIX_400" })
     assertTrue(FilmStock.entries.any { it.id == "ILFORD_HP5_400" })
+    assertTrue(FilmStock.entries.any { it.id == "ILFORD_DELTA_3200" })
     StockCategory.entries.forEach { cat ->
       assertTrue("Category $cat should have stocks", FilmStock.entries.any { it.category == cat })
     }

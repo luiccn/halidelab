@@ -1,9 +1,15 @@
 package com.halidelab.app.ui.screens
 
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Matrix
 import android.graphics.SurfaceTexture
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.os.Build
 import android.view.TextureView
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -87,9 +93,12 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import com.halidelab.app.camera.LiveFilmViewfinderShader
 import com.halidelab.app.camera.RawCameraController
+import com.halidelab.app.model.FilmFormat
 import com.halidelab.app.model.FilmStock
 import com.halidelab.app.model.FrameStatus
+import com.halidelab.app.model.OpticalFilter
 import com.halidelab.app.model.StockCategory
 import com.halidelab.app.ui.HalideRoute
 import com.halidelab.app.ui.HalideViewModel
@@ -107,15 +116,21 @@ import com.halidelab.app.ui.theme.ObsidianBg
 import com.halidelab.app.ui.theme.SafelightAmber
 import com.halidelab.app.ui.theme.SilverCream
 import kotlinx.coroutines.delay
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
 import kotlin.math.ln
 import kotlin.math.pow
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CameraScreen(viewModel: HalideViewModel) {
   val context = LocalContext.current
   val selectedStock by viewModel.selectedStock.collectAsState()
+  val selectedOpticalFilter by viewModel.selectedOpticalFilter.collectAsState()
+  val selectedFilmFormat by viewModel.selectedFilmFormat.collectAsState()
   val frames by viewModel.frames.collectAsState()
   val livePreviews by viewModel.livePreviews.collectAsState()
   val imageVersion by viewModel.imageVersion.collectAsState()
@@ -176,12 +191,44 @@ fun CameraScreen(viewModel: HalideViewModel) {
   var showStockSheet by remember { mutableStateOf(false) }
   var showZoomSlider by remember { mutableStateOf(false) }
   var isPinchingZoom by remember { mutableStateOf(false) }
+  var liveFilmPreview by remember { mutableStateOf(LiveFilmViewfinderShader.isSupported()) }
+  var gridMode by remember { mutableStateOf(1) } // 0 = OFF, 1 = 3x3, 2 = GOLDEN
+  var showHorizonLevel by remember { mutableStateOf(true) }
+  var rollDegrees by remember { mutableFloatStateOf(0f) }
   var shutterFlashAlpha by remember { mutableFloatStateOf(0f) }
   var focusPoint by remember { mutableStateOf<Offset?>(null) }
   var viewfinderSize by remember { mutableStateOf(IntSize(1, 1)) }
   val currentZoomState by rememberUpdatedState(hud.zoomRatio)
   val minZoomState by rememberUpdatedState(hud.minZoomRatio)
   val maxZoomState by rememberUpdatedState(hud.maxZoomRatio)
+
+  // Electronic horizon spirit level via Gravity/Accelerometer sensor
+  DisposableEffect(showHorizonLevel) {
+    if (!showHorizonLevel) {
+      onDispose {}
+    } else {
+      val sm = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+      val sensor = sm?.getDefaultSensor(Sensor.TYPE_GRAVITY) ?: sm?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+      val listener = object : SensorEventListener {
+        override fun onSensorChanged(event: SensorEvent) {
+          val gx = event.values[0]
+          val gy = event.values[1]
+          val deg = Math.toDegrees(atan2(gx.toDouble(), gy.toDouble())).toFloat()
+          // Normalize relative to nearest 90° cardinal so portrait & landscape both zero out cleanly
+          val nearestCardinal = ((deg / 90f).roundToInt() * 90f)
+          val rel = deg - nearestCardinal
+          rollDegrees = rollDegrees * 0.72f + rel * 0.28f
+        }
+        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+      }
+      if (sm != null && sensor != null) {
+        sm.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
+      }
+      onDispose {
+        sm?.unregisterListener(listener)
+      }
+    }
+  }
 
   LaunchedEffect(shutterFlashAlpha) {
     if (shutterFlashAlpha > 0f) {
@@ -236,7 +283,11 @@ fun CameraScreen(viewModel: HalideViewModel) {
         )
         Spacer(Modifier.width(8.dp))
         Text(
-          text = selectedStock.displayName.uppercase(),
+          text = if (selectedOpticalFilter != OpticalFilter.NONE) {
+            "${selectedStock.shortCode} · ${selectedOpticalFilter.shortLabel}"
+          } else {
+            selectedStock.displayName.uppercase()
+          },
           style = MaterialTheme.typography.labelLarge,
           color = SilverCream,
         )
@@ -337,6 +388,17 @@ fun CameraScreen(viewModel: HalideViewModel) {
               }
             }
           },
+          update = { tv ->
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+              if (liveFilmPreview) {
+                runCatching {
+                  tv.setRenderEffect(LiveFilmViewfinderShader.createRenderEffect(selectedStock, selectedOpticalFilter))
+                }.onFailure { tv.setRenderEffect(null) }
+              } else {
+                tv.setRenderEffect(null)
+              }
+            }
+          },
           modifier = Modifier
             .fillMaxSize()
             .pointerInput(hud.isOpen) {
@@ -368,17 +430,104 @@ fun CameraScreen(viewModel: HalideViewModel) {
             },
         )
 
-        // Rule-of-thirds subtle analog ground glass reticle lines
+        // Composition Grid (3x3 Rule-of-Thirds / Golden Ratio / Off) + Electronic Horizon Spirit Level
         Canvas(modifier = Modifier.fillMaxSize()) {
-          val strokeColor = Color.White.copy(alpha = 0.10f)
           val w = size.width
           val h = size.height
-          drawLine(strokeColor, Offset(w / 3f, 0f), Offset(w / 3f, h), strokeWidth = 1f)
-          drawLine(strokeColor, Offset(2f * w / 3f, 0f), Offset(2f * w / 3f, h), strokeWidth = 1f)
-          drawLine(strokeColor, Offset(0f, h / 3f), Offset(w, h / 3f), strokeWidth = 1f)
-          drawLine(strokeColor, Offset(0f, 2f * h / 3f), Offset(w, 2f * h / 3f), strokeWidth = 1f)
+          if (gridMode == 1) {
+            val strokeColor = Color.White.copy(alpha = 0.14f)
+            drawLine(strokeColor, Offset(w / 3f, 0f), Offset(w / 3f, h), strokeWidth = 1f)
+            drawLine(strokeColor, Offset(2f * w / 3f, 0f), Offset(2f * w / 3f, h), strokeWidth = 1f)
+            drawLine(strokeColor, Offset(0f, h / 3f), Offset(w, h / 3f), strokeWidth = 1f)
+            drawLine(strokeColor, Offset(0f, 2f * h / 3f), Offset(w, 2f * h / 3f), strokeWidth = 1f)
+          } else if (gridMode == 2) {
+            val strokeColor = SafelightAmber.copy(alpha = 0.16f)
+            val phi1 = 0.382f
+            val phi2 = 0.618f
+            drawLine(strokeColor, Offset(w * phi1, 0f), Offset(w * phi1, h), strokeWidth = 1f)
+            drawLine(strokeColor, Offset(w * phi2, 0f), Offset(w * phi2, h), strokeWidth = 1f)
+            drawLine(strokeColor, Offset(0f, h * phi1), Offset(w, h * phi1), strokeWidth = 1f)
+            drawLine(strokeColor, Offset(0f, h * phi2), Offset(w, h * phi2), strokeWidth = 1f)
+          }
+
           // Center ground-glass micro crosshair
           drawCircle(Color.White.copy(alpha = 0.16f), radius = 14f, style = Stroke(width = 1f))
+
+          // Electronic Horizon Spirit Level
+          if (showHorizonLevel) {
+            val cx = w / 2f
+            val cy = h / 2f
+            val isLevel = abs(rollDegrees) <= 1.5f
+            val levelCol = if (isLevel) Color(0xFF4ADE80).copy(alpha = 0.88f) else SafelightAmber.copy(alpha = 0.65f)
+            val rad = Math.toRadians((-rollDegrees).toDouble())
+            val dx = (cos(rad) * 58.0).toFloat()
+            val dy = (sin(rad) * 58.0).toFloat()
+            val innerDx = (cos(rad) * 20.0).toFloat()
+            val innerDy = (sin(rad) * 20.0).toFloat()
+            // Fixed horizontal reference ticks
+            drawLine(Color.White.copy(alpha = 0.35f), Offset(cx - 72f, cy), Offset(cx - 62f, cy), strokeWidth = 1.5f)
+            drawLine(Color.White.copy(alpha = 0.35f), Offset(cx + 62f, cy), Offset(cx + 72f, cy), strokeWidth = 1.5f)
+            // Tilting horizon bar
+            drawLine(levelCol, Offset(cx - dx, cy - dy), Offset(cx - innerDx, cy - innerDy), strokeWidth = if (isLevel) 2.5f else 1.8f)
+            drawLine(levelCol, Offset(cx + innerDx, cy + innerDy), Offset(cx + dx, cy + dy), strokeWidth = if (isLevel) 2.5f else 1.8f)
+          }
+        }
+
+        // Compact Viewfinder HUD Pills (Top-Right: LIVE FILM GPU toggle · GRID · LEVEL)
+        Row(
+          modifier = Modifier
+            .align(Alignment.TopEnd)
+            .padding(top = 10.dp, end = 10.dp),
+          horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+          if (LiveFilmViewfinderShader.isSupported()) {
+            Box(
+              modifier = Modifier
+                .clip(RoundedCornerShape(6.dp))
+                .background(if (liveFilmPreview) SafelightAmber.copy(alpha = 0.88f) else ObsidianBg.copy(alpha = 0.72f))
+                .border(1.dp, if (liveFilmPreview) SafelightAmber else DarkroomBorder, RoundedCornerShape(6.dp))
+                .clickable { liveFilmPreview = !liveFilmPreview }
+                .padding(horizontal = 7.dp, vertical = 4.dp),
+            ) {
+              Text(
+                text = if (liveFilmPreview) "LIVE FILM" else "RAW VIEW",
+                style = MaterialTheme.typography.labelSmall,
+                color = if (liveFilmPreview) ObsidianBg else SilverCream,
+              )
+            }
+          }
+          Box(
+            modifier = Modifier
+              .clip(RoundedCornerShape(6.dp))
+              .background(if (gridMode > 0) DarkroomElevated.copy(alpha = 0.85f) else ObsidianBg.copy(alpha = 0.65f))
+              .border(1.dp, if (gridMode > 0) CyanShadow.copy(alpha = 0.6f) else DarkroomBorder, RoundedCornerShape(6.dp))
+              .clickable { gridMode = (gridMode + 1) % 3 }
+              .padding(horizontal = 7.dp, vertical = 4.dp),
+          ) {
+            Text(
+              text = when (gridMode) {
+                1 -> "3×3"
+                2 -> "PHI"
+                else -> "NO GRID"
+              },
+              style = MaterialTheme.typography.labelSmall,
+              color = if (gridMode > 0) SilverCream else FilmMist,
+            )
+          }
+          Box(
+            modifier = Modifier
+              .clip(RoundedCornerShape(6.dp))
+              .background(if (showHorizonLevel) DarkroomElevated.copy(alpha = 0.85f) else ObsidianBg.copy(alpha = 0.65f))
+              .border(1.dp, if (showHorizonLevel) CyanShadow.copy(alpha = 0.6f) else DarkroomBorder, RoundedCornerShape(6.dp))
+              .clickable { showHorizonLevel = !showHorizonLevel }
+              .padding(horizontal = 7.dp, vertical = 4.dp),
+          ) {
+            Text(
+              text = "LVL",
+              style = MaterialTheme.typography.labelSmall,
+              color = if (showHorizonLevel) SilverCream else FilmMist,
+            )
+          }
         }
 
         // Focus / Metering reticle
@@ -885,13 +1034,53 @@ fun CameraScreen(viewModel: HalideViewModel) {
           .padding(horizontal = 20.dp, vertical = 8.dp)
           .navigationBarsPadding(),
       ) {
-        Text("LOAD FILM STOCK", style = MaterialTheme.typography.labelLarge, color = SafelightAmber)
+        Text("LOAD FILM STOCK (${FilmStock.entries.size} EMULSIONS)", style = MaterialTheme.typography.labelLarge, color = SafelightAmber)
         Spacer(Modifier.height(4.dp))
         Text(
-          "Every stock simulates multi-layer silver halide crystals, spectral sensitivity, H&D curves, and dye/silver development.",
+          "Every stock simulates multi-layer silver halide crystals, spectral sensitivity, subtractive CMY DIR couplers, H&D curves, and gelatin MTF.",
           style = MaterialTheme.typography.bodySmall,
         )
         Spacer(Modifier.height(10.dp))
+
+        // Optical Filter & Film Format Strip
+        Text("OPTICAL LENS FILTER & FORMAT", style = MaterialTheme.typography.labelSmall, color = CyanShadow)
+        Spacer(Modifier.height(6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+          FilmFormat.entries.forEach { fmt ->
+            val sel = selectedFilmFormat == fmt
+            Box(
+              modifier = Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(8.dp))
+                .background(if (sel) SafelightAmber else ObsidianBg)
+                .border(1.dp, if (sel) SafelightAmber else DarkroomBorder, RoundedCornerShape(8.dp))
+                .clickable { viewModel.selectFilmFormat(fmt) }
+                .padding(vertical = 7.dp),
+              contentAlignment = Alignment.Center,
+            ) {
+              Text(fmt.shortLabel, style = MaterialTheme.typography.labelSmall, color = if (sel) ObsidianBg else FilmMist)
+            }
+          }
+        }
+        Spacer(Modifier.height(6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth()) {
+          OpticalFilter.entries.forEach { filt ->
+            val sel = selectedOpticalFilter == filt
+            Box(
+              modifier = Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(7.dp))
+                .background(if (sel) SafelightAmber else ObsidianBg)
+                .border(1.dp, if (sel) SafelightAmber else DarkroomBorder, RoundedCornerShape(7.dp))
+                .clickable { viewModel.selectOpticalFilter(filt) }
+                .padding(vertical = 6.dp),
+              contentAlignment = Alignment.Center,
+            ) {
+              Text(filt.shortLabel, style = MaterialTheme.typography.labelSmall, color = if (sel) ObsidianBg else FilmMist)
+            }
+          }
+        }
+        Spacer(Modifier.height(8.dp))
 
         StockCategory.entries.forEach { category ->
           val stocksInCat = FilmStock.entries.filter { it.category == category }

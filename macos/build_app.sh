@@ -9,17 +9,19 @@ CONTENTS="$APP_BUNDLE/Contents"
 rm -rf "$APP_BUNDLE"
 mkdir -p "$CONTENTS/MacOS" "$CONTENTS/Resources"
 
-echo "Compiling HalideLab macOS (arm64, SwiftUI + CoreImage RAW)..."
+echo "Compiling HalideLab macOS (arm64, SwiftUI + Metal GPU + CoreImage RAW)..."
 swiftc -O -swift-version 5 \
   -parse-as-library \
   -framework SwiftUI \
   -framework AppKit \
+  -framework Metal \
   -framework CoreImage \
   -framework CoreGraphics \
   -framework ImageIO \
   -framework UniformTypeIdentifiers \
   "$SCRIPT_DIR/Sources/FilmModels.swift" \
   "$SCRIPT_DIR/Sources/SilverHalideEngine.swift" \
+  "$SCRIPT_DIR/Sources/MetalHalideEngine.swift" \
   "$SCRIPT_DIR/Sources/DarkroomViewModel.swift" \
   "$SCRIPT_DIR/Sources/ContentView.swift" \
   "$SCRIPT_DIR/Sources/HalideLabApp.swift" \

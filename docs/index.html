@@ -81,7 +81,7 @@
         </span>
         <div class="flex items-center gap-3">
           <span class="mono text-xs text-[var(--muted-foreground)]">
-            SilverHalidePhysicsEngine.kt · 10 Emulsions
+            SilverHalidePhysicsEngine · 15 Emulsions · Physics v2
           </span>
           <button onclick="switchTab('showcase')" class="mono text-xs px-2.5 py-1 rounded-md border border-[var(--primary)]/60 text-[var(--primary)] bg-[var(--background)] cursor-pointer">
             View Real RAW Showcase →
@@ -398,7 +398,7 @@
     <section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 sm:p-6 space-y-4">
       <div>
         <span class="mono text-xs uppercase tracking-wider text-[var(--primary)]">Emulsion Reference</span>
-        <h2 class="text-xl font-semibold mt-0.5">All 10 HalideLab Film Stocks Compared</h2>
+        <h2 class="text-xl font-semibold mt-0.5">All 15 HalideLab Film Stocks Compared</h2>
       </div>
       <div class="w-full overflow-x-auto">
         <table class="w-full text-left border-collapse text-xs min-w-[700px]">
@@ -431,7 +431,7 @@
             Real Camera RAW · Fujifilm X-T4 (14-Bit X-Trans .RAF)
           </span>
           <span class="mono text-xs text-[var(--muted-foreground)]">
-            32-Bit Linear Decode → 10 Film Emulsions
+            32-Bit Linear Decode → 15 Film Emulsions
           </span>
         </div>
         <h1 class="text-2xl sm:text-3xl font-semibold tracking-tight text-[var(--foreground)]">
@@ -512,7 +512,7 @@
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <span class="mono text-xs uppercase tracking-wider text-[var(--primary)]">Contact Sheet</span>
-            <h2 class="text-xl font-semibold mt-0.5">All 10 Film Stocks + Linear RAW</h2>
+            <h2 class="text-xl font-semibold mt-0.5">All 15 Film Stocks + Linear RAW</h2>
           </div>
           <div id="showcaseFilterBar" class="flex flex-wrap gap-1.5 text-xs">
             <button data-filter="ALL" class="sc-filter mono px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">All (11)</button>
@@ -685,6 +685,7 @@
       CINEMA: 'Cinema',
       COLOR_NEGATIVE: 'Color Neg',
       SLIDE_E6: 'Slide E-6',
+      BLACK_WHITE: 'B&W',
       BLACK_AND_WHITE: 'B&W',
     };
 
@@ -705,6 +706,7 @@
         grain: s.grainScale,
         clump: s.grainClumping,
         shadowSup: s.shadowGrainSuppression || 0,
+        dirStrength: s.dirCouplerStrength || 0.24,
         negGamma: s.negGamma,
         paperGamma: s.paperGamma,
         gamma: s.process === 'E6_SLIDE' ? s.negGamma : +(s.negGamma * s.paperGamma).toFixed(2),
@@ -1060,15 +1062,26 @@
             const hG = developCurve(eG * (1 + gG), stock, stock.toeCh[1], stock.gamCh[1]);
             const hB = developCurve(eB * (1 + gB), stock, stock.toeCh[2], stock.gamCh[2]);
 
-            const sc = stock.scan;
-            let mR = Math.max(0, sc[0]*hR + sc[1]*hG + sc[2]*hB);
-            let mG = Math.max(0, sc[3]*hR + sc[4]*hG + sc[5]*hB);
-            let mB = Math.max(0, sc[6]*hR + sc[7]*hG + sc[8]*hB);
+            // Subtractive CMY Optical Density DIR Couplers (matches Kotlin/Swift/Metal v2)
+            const dC = -Math.log10(Math.max(0.002, hR));
+            const dM = -Math.log10(Math.max(0.002, hG));
+            const dY = -Math.log10(Math.max(0.002, hB));
+            const dAvg = (dC + dM + dY) * 0.33333334;
+            const dirBoost = 1.0 + stock.dirStrength * Math.max(0.0, stock.sat - 0.65);
+            const cR = Math.pow(10.0, -Math.max(0.0, dAvg + (dC - dAvg) * dirBoost));
+            const cG = Math.pow(10.0, -Math.max(0.0, dAvg + (dM - dAvg) * dirBoost));
+            const cB = Math.pow(10.0, -Math.max(0.0, dAvg + (dY - dAvg) * dirBoost));
 
+            const sc = stock.scan;
+            let mR = Math.max(0, sc[0]*cR + sc[1]*cG + sc[2]*cB);
+            let mG = Math.max(0, sc[3]*cR + sc[4]*cG + sc[5]*cB);
+            let mB = Math.max(0, sc[6]*cR + sc[7]*cG + sc[8]*cB);
+
+            const residSat = 1.0 + (stock.sat - 1.0) * 0.45;
             const lm = 0.2126*mR + 0.7152*mG + 0.0722*mB;
-            mR = Math.max(stock.floor, lm + (mR - lm) * stock.sat);
-            mG = Math.max(stock.floor, lm + (mG - lm) * stock.sat);
-            mB = Math.max(stock.floor, lm + (mB - lm) * stock.sat);
+            mR = Math.max(stock.floor, lm + (mR - lm) * residSat);
+            mG = Math.max(stock.floor, lm + (mG - lm) * residSat);
+            mB = Math.max(stock.floor, lm + (mB - lm) * residSat);
 
             const outLuma = Math.min(1.2, Math.max(0, 0.2126*mR + 0.7152*mG + 0.0722*mB));
             const smask = Math.exp(-outLuma * 14.0);
@@ -1537,15 +1550,20 @@
     const SHOWCASE_ITEMS = [
       { id: 'RAW', name: 'Linear RAW Reference', short: 'LINEAR RAW', family: 'Reference', iso: 'BASE', color: '#94A3B8', file: 'showcase/00_raw_linear.jpg', note: 'Untouched 32-bit linear light decoded straight from Fujifilm X-T4 DSCF0298.RAF with gentle display roll-off.' },
       { id: 'KODAK_PORTRA_400', name: 'Kodak Portra 400', short: 'PORTRA 400', family: 'Color Neg', iso: 'PGI 46 · ISO 400', color: '#E6B67A', file: 'showcase/03_kodak_portra_400.jpg', note: 'Calibrated from Kodak E-4050 onto Endura RA-4 paper: deep natural blacks, ultra-fine T-grain, +4-stop pastel highlight latitude, and warm golden bokeh.' },
+      { id: 'KODAK_EKTAR_100', name: 'Kodak Ektar 100', short: 'EKTAR 100', family: 'Color Neg', iso: 'PGI 25 · ISO 100', color: '#E85642', file: 'showcase/12_kodak_ektar_100.jpg', note: 'Calibrated from Kodak E-4046: world’s finest-grain C-41 negative (PGI 25) with deep subtractive CMY DIR jewel greens and ruby-gold bokeh.' },
       { id: 'KODAK_GOLD_200', name: 'Kodak Gold 200', short: 'GOLD 200', family: 'Color Neg', iso: 'PGI 44 · ISO 200', color: '#F2C14E', file: 'showcase/04_kodak_gold_200.jpg', note: 'Calibrated from Kodak E-7022 onto RA-4 paper: sunlit honey-amber warmth, saturated golden highlights, crisp blacks, and nostalgic medium grain.' },
+      { id: 'FUJI_PRO_400H', name: 'Fuji Pro 400H', short: 'PRO 400H', family: 'Color Neg', iso: 'ISO 400', color: '#6FC7B8', file: 'showcase/13_fuji_pro_400h.jpg', note: 'Calibrated from Fuji AF3-070E 4th cyan layer: airy pastel seafoam highlights, open luminous shadow latitude, and refined portrait smoothness.' },
       { id: 'FUJI_SUPERIA_400', name: 'Fuji Superia 400', short: 'SUPERIA 400', family: 'Color Neg', iso: 'ISO 400', color: '#4BB583', file: 'showcase/05_fuji_superia_400.jpg', note: 'Calibrated from Fuji AF3-067E 4th cyan-green layer: rich emerald grass & foliage with subtle cool-mint shadow depth.' },
-      { id: 'LIMINAL_640T', name: 'Liminal 640T', short: 'LIMINAL 640T', family: 'Cinema', iso: 'RMS 9.5 · ISO 640', color: '#E87A45', file: 'showcase/01_liminal_640t.jpg', note: 'Vision3 500T (H-1-5219) without remjet onto ECN-2 print: crimson halation blooming off sunlit grass blades, DLT fine shadow grain, and cool teal shadows.' },
+      { id: 'KODAK_VISION3_250D', name: 'Kodak Vision3 250D', short: 'VISION3 250D', family: 'Cinema', iso: 'ECN-2 · ISO 250', color: '#D99559', file: 'showcase/11_kodak_vision3_250d.jpg', note: 'Calibrated from Kodak H-1-5207 daylight motion picture negative: +5-stop Hollywood highlight roll-off, ultra-clean DLT shadows, and gentle optical bloom.' },
+      { id: 'LIMINAL_640T', name: 'Liminal 640T', short: 'LIMINAL 640T', family: 'Cinema', iso: 'RMS 9.5 · ISO 640', color: '#E87A45', file: 'showcase/01_liminal_640t.jpg', note: 'Vision3 500T (H-1-5219) without remjet onto ECN-2 print: 3-pass crimson halation blooming off sunlit grass blades, DLT fine shadow grain, and cool teal shadows.' },
       { id: 'IMPOSSIBLE_640T', name: 'Impossible 640T', short: 'IMP 640T', family: 'Cinema', iso: 'RMS 13 · ISO 640', color: '#E0485A', file: 'showcase/02_impossible_640t.jpg', note: 'Pushed +1.5 tungsten cinema stock with heightened crimson-amber halation backscatter, punchy contrast, and expressive silver grain.' },
-      { id: 'FUJI_VELVIA_50', name: 'Fujichrome Velvia 50', short: 'VELVIA 50', family: 'Slide E-6', iso: 'RMS 9 · ISO 50', color: '#D9539B', file: 'showcase/06_fuji_velvia_50.jpg', note: 'Calibrated from Fuji AF3-096E (160 lp/mm): direct E-6 slide transmittance, jewel-emerald greens, ruby-gold bokeh, velvety blacks, and razor-fine RMS 9 grain.' },
+      { id: 'FUJI_VELVIA_50', name: 'Fujichrome Velvia 50', short: 'VELVIA 50', family: 'Slide E-6', iso: 'RMS 9 · ISO 50', color: '#D9539B', file: 'showcase/06_fuji_velvia_50.jpg', note: 'Calibrated from Fuji AF3-096E (160 lp/mm): direct E-6 slide transmittance, strong CMY DIR emerald depth, ruby-gold bokeh, velvety blacks, and RMS 9 grain.' },
       { id: 'KODAK_EKTACHROME_E100', name: 'Ektachrome E100', short: 'EKTACHROME E100', family: 'Slide E-6', iso: 'RMS 8 · ISO 100', color: '#5FA8E6', file: 'showcase/07_kodak_ektachrome_e100.jpg', note: 'Calibrated from Kodak E-4000: crisp modern E-6 transparency with virtually grainless RMS 8 detail, clean whites, and vibrant foliage.' },
+      { id: 'KODAK_DOUBLE_X_5222', name: 'Kodak Double-X 5222', short: '5222 BW', family: 'B&W', iso: 'RMS 14 · ISO 250', color: '#D4D8DF', file: 'showcase/14_kodak_double_x_5222.jpg', note: 'Calibrated from Kodak H-1-5222 (D-96 cinema B&W): crisp Hollywood silvery midtones, luminous highlights, refined grain, and strong micro-acutance.' },
       { id: 'KODAK_TRIX_400', name: 'Kodak Tri-X 400', short: 'TRI-X 400', family: 'B&W', iso: 'RMS 17 · ISO 400', color: '#E3DAC9', file: 'showcase/08_kodak_trix_400.jpg', note: 'Calibrated from Kodak F-4017 (D-76 CI 0.56) onto Grade 3 fiber paper: gritty RMS 17 cubic grain, dramatic blacks, fierce Eberhard edge bite, and warm silver tone.' },
       { id: 'ILFORD_HP5_400', name: 'Ilford HP5 Plus', short: 'HP5+ 400', family: 'B&W', iso: 'RMS 16 · ISO 400', color: '#AEBAC6', file: 'showcase/09_ilford_hp5_400.jpg', note: 'Calibrated from Ilford ID-11 (G-bar 0.62) onto Grade 2 baryta paper: rich neutral blacks with open shadow curl detail and timeless RMS 16 organic grain.' },
       { id: 'TECHNOIR_BW', name: 'Technoir BW', short: 'TECHNOIR 800', family: 'B&W', iso: 'RMS 15 · ISO 800', color: '#8FA7BD', file: 'showcase/10_technoir_bw.jpg', note: 'High-speed cinema monochrome with selenium-cooled shadows, obsidian noir blacks, and subtle specular bloom.' },
+      { id: 'ILFORD_DELTA_3200', name: 'Ilford Delta 3200', short: 'DELTA 3200', family: 'B&W', iso: 'RMS 26 · ISO 3200', color: '#8C939E', file: 'showcase/15_ilford_delta_3200.jpg', note: 'Ultra-fast nocturnal documentary monochrome with large core-shell silver crystals, bold expressive grain, and atmospheric low-light tonality.' },
     ];
     const showcaseById = Object.fromEntries(SHOWCASE_ITEMS.map(x => [x.id, x]));
     let activeShowcaseFilter = 'ALL';

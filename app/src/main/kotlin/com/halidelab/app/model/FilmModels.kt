@@ -29,6 +29,29 @@ enum class EmulsionProcess {
 }
 
 @Serializable
+enum class FilmFormat(val label: String, val shortLabel: String, val refScale: Float) {
+  HALF_FRAME_18X24("Half-Frame (18×24)", "HALF", 0.68f),
+  FULL_FRAME_35MM("35mm (24×36)", "35MM", 1.00f),
+  MEDIUM_FORMAT_6X7("Medium Format (6×7)", "120", 1.75f),
+}
+
+@Serializable
+enum class OpticalFilter(
+  val label: String,
+  val shortLabel: String,
+  val rgbR: Float,
+  val rgbG: Float,
+  val rgbB: Float,
+) {
+  NONE("No Filter", "NONE", 1.000f, 1.000f, 1.000f),
+  WARM_85B("85B Warm (Day→Tungsten)", "85B", 1.340f, 0.960f, 0.640f),
+  YELLOW_8("Yellow #8 (Sky Contrast)", "Y8", 1.120f, 1.080f, 0.480f),
+  ORANGE_21("Orange #21 (Street B&W)", "O21", 1.420f, 0.940f, 0.160f),
+  RED_25("Red #25A (Dramatic Sky)", "R25", 1.920f, 0.420f, 0.060f),
+  GREEN_11("Green #11 (Foliage/Skin)", "G11", 0.760f, 1.380f, 0.640f),
+}
+
+@Serializable
 internal data class FilmStockCatalogFile(
   val schemaVersion: Int = 1,
   val defaultStockId: String = "LIMINAL_640T",
@@ -48,6 +71,7 @@ internal data class FilmStockDto(
   val balanceLabel: String,
   val description: String,
   val isMonochrome: Boolean,
+  val tungstenBalanced: Boolean = false,
   val accentHex: String,
   val tungstenKelvin: Float,
   val halationThreshold: Float,
@@ -56,6 +80,8 @@ internal data class FilmStockDto(
   val grainScale: Float,
   val grainClumping: Float,
   val shadowGrainSuppression: Float,
+  val dirCouplerStrength: Float = 0.24f,
+  val mtfBlurSigma: Float = 0.45f,
   val negGamma: Float,
   val paperGamma: Float,
   val toeStrength: Float,
@@ -86,6 +112,7 @@ internal data class FilmStockDto(
       balanceLabel = balanceLabel,
       description = description,
       isMonochrome = isMonochrome,
+      tungstenBalanced = tungstenBalanced,
       accentHex = parsedColor,
       tungstenKelvin = tungstenKelvin,
       halationThreshold = halationThreshold,
@@ -94,6 +121,8 @@ internal data class FilmStockDto(
       grainScale = grainScale,
       grainClumping = grainClumping,
       shadowGrainSuppression = shadowGrainSuppression,
+      dirCouplerStrength = dirCouplerStrength,
+      mtfBlurSigma = mtfBlurSigma,
       negGamma = negGamma,
       paperGamma = paperGamma,
       toeStrength = toeStrength,
@@ -129,6 +158,7 @@ data class FilmStock(
   val balanceLabel: String,
   val description: String,
   val isMonochrome: Boolean,
+  val tungstenBalanced: Boolean,
   val accentHex: Long,
   val tungstenKelvin: Float,
   val halationThreshold: Float,
@@ -137,6 +167,8 @@ data class FilmStock(
   val grainScale: Float,
   val grainClumping: Float,
   val shadowGrainSuppression: Float,
+  val dirCouplerStrength: Float,
+  val mtfBlurSigma: Float,
   val negGamma: Float,
   val paperGamma: Float,
   val toeStrength: Float,
@@ -234,6 +266,9 @@ object FilmStockIdSerializer : KSerializer<FilmStock> {
 data class DevelopSettings(
   val stock: FilmStock = FilmStock.defaultStock,
   val exposureEv: Float = 0.0f,
+  val pushPullStops: Float = 0.0f,
+  val opticalFilter: OpticalFilter = OpticalFilter.NONE,
+  val filmFormat: FilmFormat = FilmFormat.FULL_FRAME_35MM,
   val scanDensity: Float = 0.0f,
   val scanContrast: Float = 1.0f,
   val scanWarmth: Float = 0.0f,

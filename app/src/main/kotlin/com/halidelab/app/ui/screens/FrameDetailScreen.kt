@@ -67,8 +67,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.halidelab.app.model.DevelopSettings
+import com.halidelab.app.model.FilmFormat
 import com.halidelab.app.model.FilmStock
 import com.halidelab.app.model.FrameStatus
+import com.halidelab.app.model.OpticalFilter
 import com.halidelab.app.ui.HalideRoute
 import com.halidelab.app.ui.HalideViewModel
 import com.halidelab.app.ui.components.DiskImage
@@ -478,9 +480,51 @@ fun FrameDetailScreen(frameId: String, viewModel: HalideViewModel) {
           color = Color(draft.stock.accentHex),
         )
 
+        Spacer(Modifier.height(10.dp))
+        Text("FILM FORMAT & OPTICAL FILTER", style = MaterialTheme.typography.labelSmall, color = CyanShadow)
+        Spacer(Modifier.height(6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+          FilmFormat.entries.forEach { fmt ->
+            val sel = draft.filmFormat == fmt
+            Box(
+              modifier = Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(8.dp))
+                .background(if (sel) SafelightAmber else ObsidianBg)
+                .border(1.dp, if (sel) SafelightAmber else DarkroomBorder, RoundedCornerShape(8.dp))
+                .clickable { draft = draft.copy(filmFormat = fmt) }
+                .padding(vertical = 7.dp),
+              contentAlignment = Alignment.Center,
+            ) {
+              Text(fmt.shortLabel, style = MaterialTheme.typography.labelSmall, color = if (sel) ObsidianBg else FilmMist)
+            }
+          }
+        }
+        Spacer(Modifier.height(6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth()) {
+          OpticalFilter.entries.forEach { filt ->
+            val sel = draft.opticalFilter == filt
+            Box(
+              modifier = Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(7.dp))
+                .background(if (sel) SafelightAmber else ObsidianBg)
+                .border(1.dp, if (sel) SafelightAmber else DarkroomBorder, RoundedCornerShape(7.dp))
+                .clickable { draft = draft.copy(opticalFilter = filt) }
+                .padding(vertical = 6.dp),
+              contentAlignment = Alignment.Center,
+            ) {
+              Text(filt.shortLabel, style = MaterialTheme.typography.labelSmall, color = if (sel) ObsidianBg else FilmMist)
+            }
+          }
+        }
+
         Spacer(Modifier.height(14.dp))
-        DarkroomSlider("Exposure Push / Pull", formatEv(draft.exposureEv), draft.exposureEv, -3.0f..3.0f) {
+        DarkroomSlider("Exposure EV", formatEv(draft.exposureEv), draft.exposureEv, -3.0f..3.0f) {
           draft = draft.copy(exposureEv = it)
+        }
+        DarkroomSlider("Push / Pull Chemistry", String.format("%+.1f stops", draft.pushPullStops), draft.pushPullStops, -1.0f..3.0f) {
+          draft = draft.copy(pushPullStops = it)
         }
         DarkroomSlider("Scan Density", String.format("%+.2f", draft.scanDensity), draft.scanDensity, -1.0f..1.0f) {
           draft = draft.copy(scanDensity = it)

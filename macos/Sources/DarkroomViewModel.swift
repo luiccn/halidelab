@@ -11,6 +11,42 @@ enum ViewMode: String, CaseIterable, Identifiable {
   var id: String { rawValue }
 }
 
+enum ExportFormat: String, CaseIterable, Identifiable {
+  case jpeg = "JPEG"
+  case tiff16 = "16-bit TIFF"
+  case tiff32 = "32-bit Float TIFF"
+  var id: String { rawValue }
+
+  var fileExtension: String {
+    switch self {
+    case .jpeg: return "jpg"
+    case .tiff16, .tiff32: return "tiff"
+    }
+  }
+
+  var contentType: UTType {
+    switch self {
+    case .jpeg: return .jpeg
+    case .tiff16, .tiff32: return .tiff
+    }
+  }
+}
+
+enum CanvasZoom: String, CaseIterable, Identifiable {
+  case fit = "Fit"
+  case x100 = "100%"
+  case x200 = "200%"
+  var id: String { rawValue }
+
+  var scale: CGFloat {
+    switch self {
+    case .fit: return 1.0
+    case .x100: return 1.85
+    case .x200: return 3.20
+    }
+  }
+}
+
 @MainActor
 final class DarkroomViewModel: ObservableObject {
   @Published var negatives: [LoadedNegative] = []
@@ -19,12 +55,21 @@ final class DarkroomViewModel: ObservableObject {
   @Published var viewMode: ViewMode = .film
   @Published var splitRatio: CGFloat = 0.50
 
+  // Pro Canvas & RAW Controls
+  @Published var canvasZoom: CanvasZoom = .fit
+  @Published var showClippingOverlay: Bool = false
+  @Published var autoExposeRaw: Bool = false
+  @Published var preserveSafeExif: Bool = true
+  @Published var useMetalGpu: Bool = MetalHalideEngine.shared.isAvailable
+
   @Published var previewImage: NSImage? = nil
   @Published var rawPreviewImage: NSImage? = nil
+  @Published var histogram: RgbHistogram? = nil
   @Published var isDecoding: Bool = false
   @Published var isDeveloping: Bool = false
   @Published var statusText: String = "Drop Fujifilm .RAF or DNG files to begin"
   @Published var lastElapsedMs: Int = 0
+  @Published var lastUsedMetal: Bool = false
 
   // Grain Microscope State
   @Published var microNormX: Float = 0.50
@@ -41,6 +86,7 @@ final class DarkroomViewModel: ObservableObject {
   @Published var exportStatus: String? = nil
 
   private var previewBuffers: [UUID: LinearBuffer] = [:]
+  private var recipesById: [UUID: DevelopRecipe] = [:]
   private var developTask: Task<Void, Never>? = nil
   private var microTask: Task<Void, Never>? = nil
 
@@ -88,8 +134,9 @@ final class DarkroomViewModel: ObservableObject {
         if firstNewId == nil { firstNewId = existing.id }
         continue
       }
+      let newId = UUID()
       let item = LoadedNegative(
-        id: UUID(),
+        id: newId,
         url: url,
         fileName: url.lastPathComponent,
         fileExtension: url.pathExtension.uppercased(),
@@ -99,7 +146,13 @@ final class DarkroomViewModel: ObservableObject {
         cameraModel: nil
       )
       negatives.append(item)
-      if firstNewId == nil { firstNewId = item.id }
+      // Load sidecar .halide.json if present next to the RAW negative
+      if let sidecar = loadSidecarRecipe(for: url) {
+        recipesById[newId] = sidecar
+      } else {
+        recipesById[newId] = recipe
+      }
+      if firstNewId == nil { firstNewId = newId }
     }
 
     if let targetId = firstNewId {
@@ -108,8 +161,19 @@ final class DarkroomViewModel: ObservableObject {
   }
 
   func selectNegative(_ id: UUID) {
+    // Save current photo's recipe before switching
+    if let prevId = selectedNegativeId {
+      recipesById[prevId] = recipe
+    }
     selectedNegativeId = id
     guard let neg = negatives.first(where: { $0.id == id }) else { return }
+
+    // Restore this photo's individual recipe
+    if let saved = recipesById[id] {
+      recipe = saved
+    } else {
+      recipesById[id] = recipe
+    }
 
     if let cached = previewBuffers[id] {
       rawPreviewImage = NSImage(cgImage: RawDecoder.makeDisplayCGImage(from: cached), size: NSSize(width: cached.width, height: cached.height))
@@ -117,6 +181,12 @@ final class DarkroomViewModel: ObservableObject {
       return
     }
 
+    decodeNegative(neg)
+  }
+
+  private func decodeNegative(_ neg: LoadedNegative) {
+    let id = neg.id
+    let doAutoExpose = autoExposeRaw
     isDecoding = true
     previewImage = nil
     rawPreviewImage = nil
@@ -124,7 +194,7 @@ final class DarkroomViewModel: ObservableObject {
 
     Task.detached(priority: .userInitiated) {
       do {
-        let buf = try RawDecoder.decode(url: neg.url, targetLongEdge: 1560)
+        let buf = try RawDecoder.decode(url: neg.url, targetLongEdge: 1560, autoExpose: doAutoExpose)
         let rawCG = RawDecoder.makeDisplayCGImage(from: buf)
         await MainActor.run {
           let rawNS = NSImage(cgImage: rawCG, size: NSSize(width: buf.width, height: buf.height))
@@ -150,9 +220,18 @@ final class DarkroomViewModel: ObservableObject {
     }
   }
 
+  func toggleAutoExposeRaw() {
+    // Clear decoded preview cache so the selected RAW re-decodes with authentic/auto baseline
+    previewBuffers.removeAll()
+    if let neg = selectedNegative {
+      decodeNegative(neg)
+    }
+  }
+
   func removeNegative(_ id: UUID) {
     negatives.removeAll(where: { $0.id == id })
     previewBuffers.removeValue(forKey: id)
+    recipesById.removeValue(forKey: id)
     if selectedNegativeId == id {
       if let next = negatives.first {
         selectNegative(next.id)
@@ -160,6 +239,7 @@ final class DarkroomViewModel: ObservableObject {
         selectedNegativeId = nil
         previewImage = nil
         rawPreviewImage = nil
+        histogram = nil
         microImage = nil
         statusText = "Drop Fujifilm .RAF or DNG files to begin"
       }
@@ -169,29 +249,98 @@ final class DarkroomViewModel: ObservableObject {
   func resetSliders() {
     let keepStock = recipe.stock
     recipe = DevelopRecipe(stock: keepStock)
+    persistCurrentRecipe()
     scheduleDevelop(immediate: true)
   }
 
+  func applyCurrentRecipeToAll() {
+    for neg in negatives {
+      recipesById[neg.id] = recipe
+      saveSidecarRecipe(recipe, for: neg.url)
+    }
+    exportStatus = "Applied \(recipe.stock.shortCode) recipe to all \(negatives.count) frames"
+  }
+
+  func selectStockByIndex(_ zeroBasedIndex: Int) {
+    let all = FilmStock.all
+    guard zeroBasedIndex >= 0 && zeroBasedIndex < all.count else { return }
+    recipe.stock = all[zeroBasedIndex]
+    scheduleDevelop(immediate: true)
+  }
+
+  func toggleRawComparison() {
+    viewMode = (viewMode == .raw) ? .film : .raw
+  }
+
+  func recipeSummary(for id: UUID) -> String? {
+    guard let r = recipesById[id] else { return nil }
+    return r.stock.shortCode
+  }
+
+  private func persistCurrentRecipe() {
+    if let id = selectedNegativeId {
+      recipesById[id] = recipe
+      if let neg = selectedNegative {
+        saveSidecarRecipe(recipe, for: neg.url)
+      }
+    }
+  }
+
+  private func sidecarURL(for rawURL: URL) -> URL {
+    rawURL.deletingPathExtension().appendingPathExtension("halide.json")
+  }
+
+  private func loadSidecarRecipe(for rawURL: URL) -> DevelopRecipe? {
+    let url = sidecarURL(for: rawURL)
+    guard let data = try? Data(contentsOf: url),
+          let decoded = try? JSONDecoder().decode(SidecarRecipeJSON.self, from: data) else {
+      return nil
+    }
+    return decoded.toRecipe()
+  }
+
+  private func saveSidecarRecipe(_ rec: DevelopRecipe, for rawURL: URL) {
+    let url = sidecarURL(for: rawURL)
+    let payload = SidecarRecipeJSON(from: rec)
+    let enc = JSONEncoder()
+    enc.outputFormatting = [.prettyPrinted, .sortedKeys]
+    if let data = try? enc.encode(payload) {
+      try? data.write(to: url)
+    }
+  }
+
   func scheduleDevelop(immediate: Bool = false) {
+    persistCurrentRecipe()
     developTask?.cancel()
     guard let id = selectedNegativeId, let buf = previewBuffers[id] else { return }
     let currentRecipe = recipe
+    let overlay = showClippingOverlay
+    let preferMetal = useMetalGpu
     let negName = selectedNegative?.fileName ?? ""
 
     developTask = Task {
       if !immediate {
-        try? await Task.sleep(nanoseconds: 55_000_000) // 55ms smooth slider debounce
+        // Metal GPU is fast enough for near-instant 16ms debounce
+        let delayNs: UInt64 = preferMetal ? 16_000_000 : 50_000_000
+        try? await Task.sleep(nanoseconds: delayNs)
       }
       if Task.isCancelled { return }
       isDeveloping = true
       let result = await Task.detached(priority: .userInitiated) {
-        SilverHalideEngine.develop(buffer: buf, recipe: currentRecipe)
+        if preferMetal && MetalHalideEngine.shared.isAvailable {
+          return MetalHalideEngine.shared.develop(buffer: buf, recipe: currentRecipe, showClippingOverlay: overlay)
+        } else {
+          return SilverHalideEngine.develop(buffer: buf, recipe: currentRecipe, showClippingOverlay: overlay)
+        }
       }.value
       if Task.isCancelled { return }
       previewImage = NSImage(cgImage: result.cgImage, size: NSSize(width: buf.width, height: buf.height))
+      histogram = result.histogram
       lastElapsedMs = result.elapsedMs
+      lastUsedMetal = result.usedMetalGpu
       isDeveloping = false
-      statusText = "\(negName) · \(buf.fullWidth)×\(buf.fullHeight) RAW · \(currentRecipe.stock.name) · \(result.elapsedMs)ms"
+      let accel = result.usedMetalGpu ? "METAL GPU" : "CPU"
+      statusText = "\(negName) · \(buf.fullWidth)×\(buf.fullHeight) RAW · \(currentRecipe.stock.name) · \(accel) \(result.elapsedMs)ms"
 
       if viewMode == .microscope {
         scheduleMicroscope(immediate: true)
@@ -219,19 +368,23 @@ final class DarkroomViewModel: ObservableObject {
     }
   }
 
-  // MARK: - Single & Batch Pro Exports
+  // MARK: - Single & Batch Pro Exports (JPEG / 16-bit TIFF / 32-bit Float TIFF)
 
-  func exportCurrent(asTiff32: Bool) {
+  func exportCurrent(format: ExportFormat) {
     guard let neg = selectedNegative else { return }
     let savePanel = NSSavePanel()
     let baseName = neg.url.deletingPathExtension().lastPathComponent
     let stockTag = recipe.stock.shortCode.replacingOccurrences(of: " ", with: "")
-    savePanel.nameFieldStringValue = "\(baseName)_\(stockTag).\(asTiff32 ? "tiff" : "jpg")"
-    savePanel.allowedContentTypes = [asTiff32 ? .tiff : .jpeg]
+    let suffix = format == .tiff16 ? "_16bit" : (format == .tiff32 ? "_32f" : "")
+    savePanel.nameFieldStringValue = "\(baseName)_\(stockTag)\(suffix).\(format.fileExtension)"
+    savePanel.allowedContentTypes = [format.contentType]
     guard savePanel.runModal() == .OK, let outUrl = savePanel.url else { return }
 
     let currentRecipe = recipe
     let fullRes = exportFullRes
+    let doAutoExpose = autoExposeRaw
+    let keepExif = preserveSafeExif
+    let preferMetal = useMetalGpu
     isExporting = true
     exportProgress = 0.2
     exportStatus = "Developing \(fullRes ? "full-resolution" : "half-res") \(neg.fileName)…"
@@ -239,19 +392,28 @@ final class DarkroomViewModel: ObservableObject {
     Task.detached(priority: .userInitiated) {
       do {
         let targetEdge = fullRes ? 0 : 2800
-        let linear = try RawDecoder.decode(url: neg.url, targetLongEdge: targetEdge)
+        let linear = try RawDecoder.decode(url: neg.url, targetLongEdge: targetEdge, autoExpose: doAutoExpose)
         await MainActor.run { self.exportProgress = 0.55 }
-        let developed = SilverHalideEngine.develop(buffer: linear, recipe: currentRecipe)
-        await MainActor.run { self.exportProgress = 0.85 }
-        if asTiff32 {
-          try SilverHalideEngine.writeFloat32Tiff(buffer: developed.linearScanned, to: outUrl)
+        let developed: DevelopedOutput
+        if preferMetal && MetalHalideEngine.shared.isAvailable {
+          developed = MetalHalideEngine.shared.develop(buffer: linear, recipe: currentRecipe, showClippingOverlay: false)
         } else {
-          try SilverHalideEngine.writeJpeg(cgImage: developed.cgImage, to: outUrl, quality: 0.96)
+          developed = SilverHalideEngine.develop(buffer: linear, recipe: currentRecipe, showClippingOverlay: false)
+        }
+        await MainActor.run { self.exportProgress = 0.85 }
+        switch format {
+        case .jpeg:
+          try SilverHalideEngine.writeJpeg(cgImage: developed.cgImage, to: outUrl, quality: 0.96, metadata: keepExif ? linear.safeExifMetadata : nil)
+        case .tiff16:
+          try SilverHalideEngine.writeTiff16(buffer: developed.linearScanned, to: outUrl, includeMetadata: keepExif)
+        case .tiff32:
+          try SilverHalideEngine.writeFloat32Tiff(buffer: developed.linearScanned, to: outUrl)
         }
         await MainActor.run {
           self.isExporting = false
           self.exportProgress = 1.0
-          self.exportStatus = "Saved \(outUrl.lastPathComponent) (\(linear.width)×\(linear.height), \(developed.elapsedMs)ms)"
+          let accel = developed.usedMetalGpu ? "Metal" : "CPU"
+          self.exportStatus = "Saved \(outUrl.lastPathComponent) (\(linear.width)×\(linear.height), \(accel) \(developed.elapsedMs)ms)"
         }
       } catch {
         await MainActor.run {
@@ -262,19 +424,23 @@ final class DarkroomViewModel: ObservableObject {
     }
   }
 
-  func batchExportAll(asTiff32: Bool) {
+  func batchExportAll(format: ExportFormat) {
     guard !negatives.isEmpty else { return }
+    persistCurrentRecipe()
     let panel = NSOpenPanel()
-    panel.title = "Choose Output Folder for Batch Export"
+    panel.title = "Choose Output Folder for Batch Export (\(format.rawValue))"
     panel.canChooseFiles = false
     panel.canChooseDirectories = true
     panel.canCreateDirectories = true
     guard panel.runModal() == .OK, let folderUrl = panel.url else { return }
 
     let items = negatives
-    let currentRecipe = recipe
+    let recipeSnapshot = recipesById
+    let fallbackRecipe = recipe
     let fullRes = exportFullRes
-    let stockTag = currentRecipe.stock.shortCode.replacingOccurrences(of: " ", with: "")
+    let doAutoExpose = autoExposeRaw
+    let keepExif = preserveSafeExif
+    let preferMetal = useMetalGpu
 
     isExporting = true
     exportProgress = 0
@@ -283,15 +449,26 @@ final class DarkroomViewModel: ObservableObject {
     Task.detached(priority: .userInitiated) {
       var done = 0
       for neg in items {
+        let itemRecipe = recipeSnapshot[neg.id] ?? fallbackRecipe
+        let stockTag = itemRecipe.stock.shortCode.replacingOccurrences(of: " ", with: "")
+        let suffix = format == .tiff16 ? "_16bit" : (format == .tiff32 ? "_32f" : "")
         do {
-          let linear = try RawDecoder.decode(url: neg.url, targetLongEdge: fullRes ? 0 : 2800)
-          let dev = SilverHalideEngine.develop(buffer: linear, recipe: currentRecipe)
-          let base = neg.url.deletingPathExtension().lastPathComponent
-          let outUrl = folderUrl.appendingPathComponent("\(base)_\(stockTag).\(asTiff32 ? "tiff" : "jpg")")
-          if asTiff32 {
-            try SilverHalideEngine.writeFloat32Tiff(buffer: dev.linearScanned, to: outUrl)
+          let linear = try RawDecoder.decode(url: neg.url, targetLongEdge: fullRes ? 0 : 2800, autoExpose: doAutoExpose)
+          let dev: DevelopedOutput
+          if preferMetal && MetalHalideEngine.shared.isAvailable {
+            dev = MetalHalideEngine.shared.develop(buffer: linear, recipe: itemRecipe, showClippingOverlay: false)
           } else {
-            try SilverHalideEngine.writeJpeg(cgImage: dev.cgImage, to: outUrl, quality: 0.95)
+            dev = SilverHalideEngine.develop(buffer: linear, recipe: itemRecipe, showClippingOverlay: false)
+          }
+          let base = neg.url.deletingPathExtension().lastPathComponent
+          let outUrl = folderUrl.appendingPathComponent("\(base)_\(stockTag)\(suffix).\(format.fileExtension)")
+          switch format {
+          case .jpeg:
+            try SilverHalideEngine.writeJpeg(cgImage: dev.cgImage, to: outUrl, quality: 0.96, metadata: keepExif ? linear.safeExifMetadata : nil)
+          case .tiff16:
+            try SilverHalideEngine.writeTiff16(buffer: dev.linearScanned, to: outUrl, includeMetadata: keepExif)
+          case .tiff32:
+            try SilverHalideEngine.writeFloat32Tiff(buffer: dev.linearScanned, to: outUrl)
           }
         } catch {
           // Continue batch even if one file fails
@@ -300,12 +477,12 @@ final class DarkroomViewModel: ObservableObject {
         let snapDone = done
         await MainActor.run {
           self.exportProgress = Double(snapDone) / Double(items.count)
-          self.exportStatus = "Batch developing \(snapDone) / \(items.count)…"
+          self.exportStatus = "Batch developed \(snapDone) / \(items.count)…"
         }
       }
       await MainActor.run {
         self.isExporting = false
-        self.exportStatus = "Batch exported \(items.count) photo(s) to \(folderUrl.lastPathComponent)"
+        self.exportStatus = "Batch exported \(items.count) \(format.rawValue) files to \(folderUrl.lastPathComponent)/"
       }
     }
   }
