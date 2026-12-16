@@ -14,6 +14,7 @@ import com.halidelab.app.engine.RawNegativeDecoder
 import com.halidelab.app.engine.SilverHalidePhysicsEngine
 import com.halidelab.app.engine.Tiff32Writer
 import com.halidelab.app.model.DevelopSettings
+import com.halidelab.app.model.FilmAspectRatio
 import com.halidelab.app.model.FilmFormat
 import com.halidelab.app.model.FilmFrame
 import com.halidelab.app.model.FilmStock
@@ -183,6 +184,7 @@ class DarkroomRepository(private val context: Context) {
     stock: FilmStock,
     opticalFilter: OpticalFilter = OpticalFilter.NONE,
     filmFormat: FilmFormat = FilmFormat.FULL_FRAME_35MM,
+    aspectRatio: FilmAspectRatio = FilmAspectRatio.NATIVE,
     iso: Int?,
     shutterNs: Long?,
     evBias: Float,
@@ -192,10 +194,11 @@ class DarkroomRepository(private val context: Context) {
   ): FilmFrame {
     val stamp = SimpleDateFormat("HH:mm:ss", Locale.US).format(Date())
     val focalTag = focalLengthEq35Mm?.let { " · ${it}mm" } ?: ""
+    val cropTag = if (aspectRatio != FilmAspectRatio.NATIVE) " · ${aspectRatio.shortLabel}" else ""
     val frame = FilmFrame(
       id = id,
       createdAtMs = System.currentTimeMillis(),
-      title = "${stock.shortCode}$focalTag · $stamp",
+      title = "${stock.shortCode}$focalTag$cropTag · $stamp",
       sourceType = if (isRawDng) SourceType.CAMERA_RAW else SourceType.CAMERA_JPEG,
       rawFileName = rawFile.name,
       iso = iso,
@@ -209,6 +212,7 @@ class DarkroomRepository(private val context: Context) {
         stock = stock,
         opticalFilter = opticalFilter,
         filmFormat = filmFormat,
+        aspectRatio = aspectRatio,
       ),
       status = FrameStatus.QUEUED,
       stageLabel = "Queued for darkroom",
@@ -359,7 +363,7 @@ class DarkroomRepository(private val context: Context) {
 
   suspend fun loadOrDecodeLinearNegative(frame: FilmFrame, maxLongEdge: Int = 2400): LinearImage =
     withContext(Dispatchers.Default) {
-      val cacheKey = "${frame.rawFileName}@${String.format("%.2f", frame.cropZoomFactor)}"
+      val cacheKey = "${frame.rawFileName}@${String.format("%.2f", frame.cropZoomFactor)}@${frame.settings.aspectRatio.name}"
       synchronized(decodeCache) {
         decodeCache[cacheKey]?.let { return@withContext it }
       }
@@ -375,7 +379,9 @@ class DarkroomRepository(private val context: Context) {
         }
         RawNegativeDecoder.decodeToLinear(file, maxLongEdge = decodeEdge)
       }
-      val decoded = decodedRaw.centerCropZoom(frame.cropZoomFactor)
+      val decoded = decodedRaw
+        .centerCropZoom(frame.cropZoomFactor)
+        .centerCropAspectRatio(frame.settings.aspectRatio)
       synchronized(decodeCache) {
         decodeCache[cacheKey] = decoded
       }
@@ -552,7 +558,9 @@ class DarkroomRepository(private val context: Context) {
       } else {
         val opts = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
         android.graphics.BitmapFactory.decodeFile(origFile.absolutePath, opts)
-        (opts.outWidth > opts.outHeight) != (source.width > source.height)
+        val origRatio = opts.outWidth.toFloat() / maxOf(1, opts.outHeight).toFloat()
+        val srcRatio = source.width.toFloat() / maxOf(1, source.height).toFloat()
+        kotlin.math.abs(origRatio - srcRatio) > 0.04f
       }
       if (needsOrigRefresh) {
         val origBmp = source.toDisplayBitmap(maxDimension = 1200)

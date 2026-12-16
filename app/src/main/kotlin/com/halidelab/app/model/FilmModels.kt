@@ -29,6 +29,22 @@ enum class EmulsionProcess {
 }
 
 @Serializable
+enum class FilmAspectRatio(
+  val label: String,
+  val shortLabel: String,
+  val viewfinderBadge: String,
+  val ratioLongToShort: Float?,
+  val alwaysHorizontal: Boolean = false,
+) {
+  NATIVE("Native Sensor (4:3)", "4:3", "", null, false),
+  CLASSIC_35MM("35mm Classic (3:2)", "3:2", "35MM · 3:2", 1.5f, false),
+  SQUARE_6X6("Medium Format 6×6 (1:1)", "1:1", "6×6 · 1:1", 1.0f, false),
+  CINEMA_16_9("Widescreen (16:9)", "16:9", "CINE · 16:9", 16f / 9f, true),
+  CINEMASCOPE_239("CinemaScope (2.39:1)", "2.39", "SCOPE · 2.39:1", 2.39f, true),
+  XPAN_65_24("XPan Panoramic (65:24)", "XPAN", "XPAN · 65:24", 65f / 24f, true),
+}
+
+@Serializable
 enum class FilmFormat(val label: String, val shortLabel: String, val refScale: Float) {
   HALF_FRAME_18X24("Half-Frame (18×24)", "HALF", 0.68f),
   FULL_FRAME_35MM("35mm (24×36)", "35MM", 1.00f),
@@ -269,6 +285,7 @@ data class DevelopSettings(
   val pushPullStops: Float = 0.0f,
   val opticalFilter: OpticalFilter = OpticalFilter.NONE,
   val filmFormat: FilmFormat = FilmFormat.FULL_FRAME_35MM,
+  val aspectRatio: FilmAspectRatio = FilmAspectRatio.NATIVE,
   val scanDensity: Float = 0.0f,
   val scanContrast: Float = 1.0f,
   val scanWarmth: Float = 0.0f,

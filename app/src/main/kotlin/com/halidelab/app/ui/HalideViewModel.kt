@@ -8,6 +8,7 @@ import com.halidelab.app.camera.CapturedNegativeResult
 import com.halidelab.app.data.DarkroomRepository
 import com.halidelab.app.engine.MicroscopeResult
 import com.halidelab.app.model.DevelopSettings
+import com.halidelab.app.model.FilmAspectRatio
 import com.halidelab.app.model.FilmFormat
 import com.halidelab.app.model.FilmFrame
 import com.halidelab.app.model.FilmStock
@@ -50,6 +51,9 @@ class HalideViewModel(application: Application) : AndroidViewModel(application) 
   private val _selectedFilmFormat = MutableStateFlow(FilmFormat.FULL_FRAME_35MM)
   val selectedFilmFormat: StateFlow<FilmFormat> = _selectedFilmFormat.asStateFlow()
 
+  private val _selectedAspectRatio = MutableStateFlow(FilmAspectRatio.NATIVE)
+  val selectedAspectRatio: StateFlow<FilmAspectRatio> = _selectedAspectRatio.asStateFlow()
+
   private val _backStack = MutableStateFlow<List<HalideRoute>>(listOf(HalideRoute.Camera))
   val backStack: StateFlow<List<HalideRoute>> = _backStack.asStateFlow()
 
@@ -69,6 +73,10 @@ class HalideViewModel(application: Application) : AndroidViewModel(application) 
 
   fun selectFilmFormat(format: FilmFormat) {
     _selectedFilmFormat.value = format
+  }
+
+  fun selectAspectRatio(aspectRatio: FilmAspectRatio) {
+    _selectedAspectRatio.value = aspectRatio
   }
 
   fun navigateTo(route: HalideRoute) {
@@ -104,6 +112,7 @@ class HalideViewModel(application: Application) : AndroidViewModel(application) 
         stock = _selectedStock.value,
         opticalFilter = _selectedOpticalFilter.value,
         filmFormat = _selectedFilmFormat.value,
+        aspectRatio = _selectedAspectRatio.value,
         iso = result.iso,
         shutterNs = result.shutterNs,
         evBias = result.evBias,

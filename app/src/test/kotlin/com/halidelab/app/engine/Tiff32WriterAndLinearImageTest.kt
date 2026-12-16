@@ -1,5 +1,6 @@
 package com.halidelab.app.engine
 
+import com.halidelab.app.model.FilmAspectRatio
 import com.halidelab.app.model.FilmStock
 import com.halidelab.app.model.StockCategory
 import org.junit.Assert.assertEquals
@@ -32,6 +33,23 @@ class Tiff32WriterAndLinearImageTest {
       assertTrue(stock.grainScale > 0.2f)
       assertTrue(stock.baseFloor in 0.001f..0.01f)
     }
+  }
+
+  @Test
+  fun panoramicXpanAndSquareAspectCropsPreserveRatioAndData() {
+    val portrait = LinearImage(120, 160, FloatArray(120 * 160 * 3) { 0.18f })
+    val xpanFromPortrait = portrait.centerCropAspectRatio(FilmAspectRatio.XPAN_65_24)
+    assertEquals(120, xpanFromPortrait.width)
+    assertEquals(44, xpanFromPortrait.height) // 120 / (65/24) = 44.3 -> 44
+
+    val landscape = LinearImage(160, 120, FloatArray(160 * 120 * 3) { 0.18f })
+    val xpanFromLandscape = landscape.centerCropAspectRatio(FilmAspectRatio.XPAN_65_24)
+    assertEquals(160, xpanFromLandscape.width)
+    assertEquals(59, xpanFromLandscape.height) // 160 / (65/24) = 59.08 -> 59
+
+    val square = portrait.centerCropAspectRatio(FilmAspectRatio.SQUARE_6X6)
+    assertEquals(120, square.width)
+    assertEquals(120, square.height)
   }
 
   @Test

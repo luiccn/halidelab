@@ -76,6 +76,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -95,6 +96,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import com.halidelab.app.camera.LiveFilmViewfinderShader
 import com.halidelab.app.camera.RawCameraController
+import com.halidelab.app.model.FilmAspectRatio
 import com.halidelab.app.model.FilmFormat
 import com.halidelab.app.model.FilmStock
 import com.halidelab.app.model.FrameStatus
@@ -131,6 +133,7 @@ fun CameraScreen(viewModel: HalideViewModel) {
   val selectedStock by viewModel.selectedStock.collectAsState()
   val selectedOpticalFilter by viewModel.selectedOpticalFilter.collectAsState()
   val selectedFilmFormat by viewModel.selectedFilmFormat.collectAsState()
+  val selectedAspectRatio by viewModel.selectedAspectRatio.collectAsState()
   val frames by viewModel.frames.collectAsState()
   val livePreviews by viewModel.livePreviews.collectAsState()
   val imageVersion by viewModel.imageVersion.collectAsState()
@@ -189,6 +192,7 @@ fun CameraScreen(viewModel: HalideViewModel) {
   }
 
   var showStockSheet by remember { mutableStateOf(false) }
+  var showAspectPicker by remember { mutableStateOf(false) }
   var showZoomSlider by remember { mutableStateOf(false) }
   var isPinchingZoom by remember { mutableStateOf(false) }
   var liveFilmPreview by remember { mutableStateOf(LiveFilmViewfinderShader.isSupported()) }
@@ -430,33 +434,87 @@ fun CameraScreen(viewModel: HalideViewModel) {
             },
         )
 
-        // Composition Grid (3x3 Rule-of-Thirds / Golden Ratio / Off) + Electronic Horizon Spirit Level
+        // Panoramic / Aspect Ratio Letterbox Mask + Composition Grid + Electronic Horizon Level
         Canvas(modifier = Modifier.fillMaxSize()) {
           val w = size.width
           val h = size.height
+
+          // Compute active crop rectangle (full viewfinder for NATIVE 4:3, letterboxed for XPAN/2.39/16:9/1:1/3:2)
+          var cLeft = 0f
+          var cTop = 0f
+          var cW = w
+          var cH = h
+          val baseRatio = selectedAspectRatio.ratioLongToShort
+          if (baseRatio != null) {
+            val targetRatio = if (selectedAspectRatio.alwaysHorizontal || w >= h) baseRatio else 1f / baseRatio
+            val curRatio = w / h.coerceAtLeast(1f)
+            if (curRatio > targetRatio) {
+              cH = h
+              cW = (h * targetRatio).coerceIn(16f, w)
+              cLeft = (w - cW) * 0.5f
+            } else {
+              cW = w
+              cH = (w / targetRatio).coerceIn(16f, h)
+              cTop = (h - cH) * 0.5f
+            }
+          }
+          val cRight = cLeft + cW
+          val cBottom = cTop + cH
+
+          // Matte darkroom letterbox masks outside the active film frame
+          if (selectedAspectRatio != FilmAspectRatio.NATIVE) {
+            val maskColor = Color(0xD9070709)
+            if (cTop > 0.5f) {
+              drawRect(maskColor, topLeft = Offset(0f, 0f), size = Size(w, cTop))
+              drawRect(maskColor, topLeft = Offset(0f, cBottom), size = Size(w, h - cBottom))
+            }
+            if (cLeft > 0.5f) {
+              drawRect(maskColor, topLeft = Offset(0f, cTop), size = Size(cLeft, cH))
+              drawRect(maskColor, topLeft = Offset(cRight, cTop), size = Size(w - cRight, cH))
+            }
+            // Crisp Hasselblad XPan-style bright frame border + corner L-brackets
+            val frameStroke = if (selectedAspectRatio == FilmAspectRatio.XPAN_65_24) {
+              SafelightAmber.copy(alpha = 0.85f)
+            } else {
+              SilverCream.copy(alpha = 0.72f)
+            }
+            drawRect(frameStroke, topLeft = Offset(cLeft, cTop), size = Size(cW, cH), style = Stroke(width = 1.6f))
+            val tick = 16f
+            val cornerCol = SafelightAmber
+            drawLine(cornerCol, Offset(cLeft, cTop), Offset(cLeft + tick, cTop), strokeWidth = 3f)
+            drawLine(cornerCol, Offset(cLeft, cTop), Offset(cLeft, cTop + tick), strokeWidth = 3f)
+            drawLine(cornerCol, Offset(cRight - tick, cTop), Offset(cRight, cTop), strokeWidth = 3f)
+            drawLine(cornerCol, Offset(cRight, cTop), Offset(cRight, cTop + tick), strokeWidth = 3f)
+            drawLine(cornerCol, Offset(cLeft, cBottom), Offset(cLeft + tick, cBottom), strokeWidth = 3f)
+            drawLine(cornerCol, Offset(cLeft, cBottom - tick), Offset(cLeft, cBottom), strokeWidth = 3f)
+            drawLine(cornerCol, Offset(cRight - tick, cBottom), Offset(cRight, cBottom), strokeWidth = 3f)
+            drawLine(cornerCol, Offset(cRight, cBottom - tick), Offset(cRight, cBottom), strokeWidth = 3f)
+          }
+
+          // Composition grid constrained cleanly INSIDE the active panoramic/crop frame
           if (gridMode == 1) {
-            val strokeColor = Color.White.copy(alpha = 0.14f)
-            drawLine(strokeColor, Offset(w / 3f, 0f), Offset(w / 3f, h), strokeWidth = 1f)
-            drawLine(strokeColor, Offset(2f * w / 3f, 0f), Offset(2f * w / 3f, h), strokeWidth = 1f)
-            drawLine(strokeColor, Offset(0f, h / 3f), Offset(w, h / 3f), strokeWidth = 1f)
-            drawLine(strokeColor, Offset(0f, 2f * h / 3f), Offset(w, 2f * h / 3f), strokeWidth = 1f)
+            val strokeColor = Color.White.copy(alpha = 0.16f)
+            drawLine(strokeColor, Offset(cLeft + cW / 3f, cTop), Offset(cLeft + cW / 3f, cBottom), strokeWidth = 1f)
+            drawLine(strokeColor, Offset(cLeft + 2f * cW / 3f, cTop), Offset(cLeft + 2f * cW / 3f, cBottom), strokeWidth = 1f)
+            drawLine(strokeColor, Offset(cLeft, cTop + cH / 3f), Offset(cRight, cTop + cH / 3f), strokeWidth = 1f)
+            drawLine(strokeColor, Offset(cLeft, cTop + 2f * cH / 3f), Offset(cRight, cTop + 2f * cH / 3f), strokeWidth = 1f)
           } else if (gridMode == 2) {
-            val strokeColor = SafelightAmber.copy(alpha = 0.16f)
+            val strokeColor = SafelightAmber.copy(alpha = 0.18f)
             val phi1 = 0.382f
             val phi2 = 0.618f
-            drawLine(strokeColor, Offset(w * phi1, 0f), Offset(w * phi1, h), strokeWidth = 1f)
-            drawLine(strokeColor, Offset(w * phi2, 0f), Offset(w * phi2, h), strokeWidth = 1f)
-            drawLine(strokeColor, Offset(0f, h * phi1), Offset(w, h * phi1), strokeWidth = 1f)
-            drawLine(strokeColor, Offset(0f, h * phi2), Offset(w, h * phi2), strokeWidth = 1f)
+            drawLine(strokeColor, Offset(cLeft + cW * phi1, cTop), Offset(cLeft + cW * phi1, cBottom), strokeWidth = 1f)
+            drawLine(strokeColor, Offset(cLeft + cW * phi2, cTop), Offset(cLeft + cW * phi2, cBottom), strokeWidth = 1f)
+            drawLine(strokeColor, Offset(cLeft, cTop + cH * phi1), Offset(cRight, cTop + cH * phi1), strokeWidth = 1f)
+            drawLine(strokeColor, Offset(cLeft, cTop + cH * phi2), Offset(cRight, cTop + cH * phi2), strokeWidth = 1f)
           }
 
           // Center ground-glass micro crosshair
-          drawCircle(Color.White.copy(alpha = 0.16f), radius = 14f, style = Stroke(width = 1f))
+          val cx = cLeft + cW / 2f
+          val cy = cTop + cH / 2f
+          drawCircle(Color.White.copy(alpha = 0.16f), radius = 14f, center = Offset(cx, cy), style = Stroke(width = 1f))
 
           // Electronic Horizon Spirit Level
           if (showHorizonLevel) {
-            val cx = w / 2f
-            val cy = h / 2f
             val isLevel = abs(rollDegrees) <= 1.5f
             val levelCol = if (isLevel) Color(0xFF4ADE80).copy(alpha = 0.88f) else SafelightAmber.copy(alpha = 0.65f)
             val rad = Math.toRadians((-rollDegrees).toDouble())
@@ -464,12 +522,83 @@ fun CameraScreen(viewModel: HalideViewModel) {
             val dy = (sin(rad) * 58.0).toFloat()
             val innerDx = (cos(rad) * 20.0).toFloat()
             val innerDy = (sin(rad) * 20.0).toFloat()
-            // Fixed horizontal reference ticks
             drawLine(Color.White.copy(alpha = 0.35f), Offset(cx - 72f, cy), Offset(cx - 62f, cy), strokeWidth = 1.5f)
             drawLine(Color.White.copy(alpha = 0.35f), Offset(cx + 62f, cy), Offset(cx + 72f, cy), strokeWidth = 1.5f)
-            // Tilting horizon bar
             drawLine(levelCol, Offset(cx - dx, cy - dy), Offset(cx - innerDx, cy - innerDy), strokeWidth = if (isLevel) 2.5f else 1.8f)
             drawLine(levelCol, Offset(cx + innerDx, cy + innerDy), Offset(cx + dx, cy + dy), strokeWidth = if (isLevel) 2.5f else 1.8f)
+          }
+        }
+
+        // Top-Left Aspect Ratio / Panoramic Crop Pill + Expandable Selector Bar
+        Column(
+          modifier = Modifier
+            .align(Alignment.TopStart)
+            .padding(top = 10.dp, start = 10.dp),
+          verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+          Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Box(
+              modifier = Modifier
+                .clip(RoundedCornerShape(6.dp))
+                .background(
+                  if (selectedAspectRatio != FilmAspectRatio.NATIVE || showAspectPicker) {
+                    SafelightAmber.copy(alpha = 0.90f)
+                  } else {
+                    ObsidianBg.copy(alpha = 0.72f)
+                  },
+                )
+                .border(
+                  1.dp,
+                  if (selectedAspectRatio != FilmAspectRatio.NATIVE || showAspectPicker) SafelightAmber else DarkroomBorder,
+                  RoundedCornerShape(6.dp),
+                )
+                .clickable { showAspectPicker = !showAspectPicker }
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+            ) {
+              Text(
+                text = if (selectedAspectRatio.viewfinderBadge.isNotEmpty()) {
+                  selectedAspectRatio.viewfinderBadge
+                } else {
+                  "4:3"
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = if (selectedAspectRatio != FilmAspectRatio.NATIVE || showAspectPicker) ObsidianBg else SilverCream,
+              )
+            }
+          }
+
+          if (showAspectPicker) {
+            Row(
+              modifier = Modifier
+                .clip(RoundedCornerShape(10.dp))
+                .background(ObsidianBg.copy(alpha = 0.88f))
+                .border(1.dp, DarkroomBorder, RoundedCornerShape(10.dp))
+                .padding(horizontal = 5.dp, vertical = 4.dp),
+              horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+              FilmAspectRatio.entries.forEach { ar ->
+                val active = selectedAspectRatio == ar
+                Box(
+                  modifier = Modifier
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(if (active) SafelightAmber else Color.Transparent)
+                    .clickable {
+                      viewModel.selectAspectRatio(ar)
+                      showAspectPicker = false
+                    }
+                    .padding(horizontal = 8.dp, vertical = 5.dp),
+                ) {
+                  Text(
+                    text = ar.shortLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (active) ObsidianBg else SilverCream,
+                  )
+                }
+              }
+            }
           }
         }
 

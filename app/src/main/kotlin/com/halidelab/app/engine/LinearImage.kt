@@ -1,12 +1,15 @@
 package com.halidelab.app.engine
 
 import android.graphics.Bitmap
+import com.halidelab.app.model.FilmAspectRatio
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
@@ -75,6 +78,48 @@ class LinearImage(
     if (zoomFactor <= 1.02f) return this
     val newW = max(16, (width / zoomFactor).toInt())
     val newH = max(16, (height / zoomFactor).toInt())
+    val x0 = (width - newW) / 2
+    val y0 = (height - newH) / 2
+    val cropped = FloatArray(newW * newH * 3)
+    for (y in 0 until newH) {
+      val srcOffset = ((y0 + y) * width + x0) * 3
+      val dstOffset = y * newW * 3
+      System.arraycopy(rgb, srcOffset, cropped, dstOffset, newW * 3)
+    }
+    return LinearImage(
+      width = newW,
+      height = newH,
+      rgb = cropped,
+      isRaw = isRaw,
+      iso = iso,
+      shutterNs = shutterNs,
+      cameraModel = cameraModel,
+    )
+  }
+
+  /**
+   * Non-destructively center-crops the linear negative to a classic film aspect ratio
+   * (e.g., Hasselblad XPan 65:24 panoramic, 2.39:1 CinemaScope, 16:9, 6x6 square, or 3:2).
+   */
+  fun centerCropAspectRatio(aspectRatio: FilmAspectRatio): LinearImage {
+    val baseRatio = aspectRatio.ratioLongToShort ?: return this
+    val targetRatio = if (aspectRatio.alwaysHorizontal || width >= height) {
+      baseRatio
+    } else {
+      1f / baseRatio
+    }
+    val curRatio = width.toFloat() / max(1, height).toFloat()
+    if (abs(curRatio - targetRatio) < 0.015f) return this
+
+    val newW: Int
+    val newH: Int
+    if (curRatio > targetRatio) {
+      newH = height
+      newW = (height * targetRatio).roundToInt().coerceIn(16, width)
+    } else {
+      newW = width
+      newH = (width / targetRatio).roundToInt().coerceIn(16, height)
+    }
     val x0 = (width - newW) / 2
     val y0 = (height - newH) / 2
     val cropped = FloatArray(newW * newH * 3)
