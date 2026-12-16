@@ -40,7 +40,38 @@
   </style>
 </head>
 <body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
-  <div class="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-10 space-y-8 min-w-0">
+  <!-- STICKY TOP NAVIGATION TABS -->
+  <nav class="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--card)]/95 backdrop-blur">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <span class="mono text-sm font-semibold tracking-wider text-[var(--primary)]">HALIDELAB</span>
+        <div class="flex items-center rounded-xl border border-[var(--border)] bg-[var(--background)] p-1 gap-1">
+          <button id="navTabEngine" data-tab="engine" class="tab-nav-btn mono text-xs px-3 py-1.5 rounded-lg transition cursor-pointer">
+            Physics Engine
+          </button>
+          <button id="navTabShowcase" data-tab="showcase" class="tab-nav-btn mono text-xs px-3 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1.5">
+            <span>RAW Showcase</span>
+            <span class="text-[11px] px-1.5 py-0.5 rounded bg-[var(--primary)]/20 text-[var(--primary)]">10</span>
+          </button>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="themeToggle" class="mono text-xs px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] cursor-pointer">
+          Light / Dark
+        </button>
+        <a href="https://github.com/luiccn/halidelab" target="_blank" rel="noopener" class="mono text-xs px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition">
+          GitHub ↗
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <div class="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-8 min-w-0">
+
+    <!-- ================================================================ -->
+    <!-- TAB 1: INTERACTIVE PHYSICS ENGINE DEEP-DIVE                      -->
+    <!-- ================================================================ -->
+    <div id="tab-engine" class="space-y-8">
 
     <!-- HERO HEADER -->
     <header class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 sm:p-8 space-y-4">
@@ -52,8 +83,8 @@
           <span class="mono text-xs text-[var(--muted-foreground)]">
             SilverHalidePhysicsEngine.kt · 10 Emulsions
           </span>
-          <button id="themeToggle" class="mono text-xs px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] cursor-pointer">
-            Light / Dark
+          <button onclick="switchTab('showcase')" class="mono text-xs px-2.5 py-1 rounded-md border border-[var(--primary)]/60 text-[var(--primary)] bg-[var(--background)] cursor-pointer">
+            View Real RAW Showcase →
           </button>
         </div>
       </div>
@@ -387,6 +418,128 @@
         </table>
       </div>
     </section>
+
+    </div><!-- END TAB 1: PHYSICS ENGINE -->
+
+    <!-- ================================================================ -->
+    <!-- TAB 2: REAL FUJIFILM X-T4 RAW SHOWCASE (ALL 10 FILM STOCKS)      -->
+    <!-- ================================================================ -->
+    <div id="tab-showcase" class="hidden space-y-8">
+      <header class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 sm:p-7 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="mono text-xs uppercase tracking-widest px-2.5 py-1 rounded-md border border-[var(--border)] text-[var(--primary)] bg-[var(--background)]">
+            Real Camera RAW · Fujifilm X-T4 (14-Bit X-Trans .RAF)
+          </span>
+          <span class="mono text-xs text-[var(--muted-foreground)]">
+            32-Bit Linear Decode → 10 Film Emulsions
+          </span>
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-semibold tracking-tight text-[var(--foreground)]">
+          Real RAW Film Stock Showcase
+        </h1>
+        <p class="text-sm sm:text-base text-[var(--muted-foreground)] leading-relaxed max-w-3xl">
+          Every photograph below was developed from the exact same untouched <strong class="text-[var(--foreground)]">Fujifilm X-T4 RAW negative</strong> (<span class="mono">DSCF0298.RAF</span>) through HalideLab’s 4-stage silver-halide physics engine—zero presets or LUTs. Drag the interactive split-wipe below to compare any two stocks pixel-for-pixel, or click any frame in the contact sheet.
+        </p>
+      </header>
+
+      <!-- INTERACTIVE SPLIT-WIPE COMPARATOR -->
+      <section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 sm:p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <span class="mono text-xs uppercase tracking-wider text-[var(--primary)]">Interactive Comparator</span>
+            <h2 class="text-lg font-semibold mt-0.5">Side-by-Side Split Wipe</h2>
+          </div>
+          <div class="flex flex-wrap gap-1.5 text-xs">
+            <button data-l="RAW" data-r="FUJI_VELVIA_50" class="preset-cmp mono px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] cursor-pointer">RAW vs Velvia 50</button>
+            <button data-l="RAW" data-r="KODAK_PORTRA_400" class="preset-cmp mono px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] cursor-pointer">RAW vs Portra 400</button>
+            <button data-l="RAW" data-r="IMPOSSIBLE_640T" class="preset-cmp mono px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] cursor-pointer">RAW vs 640T Halation</button>
+            <button data-l="KODAK_TRIX_400" data-r="ILFORD_HP5_400" class="preset-cmp mono px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] cursor-pointer">Tri-X vs HP5+</button>
+            <button data-l="KODAK_PORTRA_400" data-r="KODAK_GOLD_200" class="preset-cmp mono px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] cursor-pointer">Portra vs Gold</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
+          <div class="md:col-span-7 flex flex-col items-center space-y-3 min-w-0">
+            <div id="cmpStage" class="relative w-full max-w-[460px] aspect-[2/3] rounded-xl overflow-hidden border border-[var(--border)] bg-black select-none touch-none cursor-ew-resize">
+              <img id="cmpRightImg" src="showcase/06_fuji_velvia_50.jpg" alt="Right film stock" class="absolute inset-0 w-full h-full object-cover pointer-events-none" />
+              <div id="cmpLeftClip" class="absolute inset-0 overflow-hidden pointer-events-none" style="clip-path: inset(0 50% 0 0);">
+                <img id="cmpLeftImg" src="showcase/00_raw_linear.jpg" alt="Left film stock" class="w-full h-full object-cover" />
+              </div>
+              <div id="cmpDivider" class="absolute top-0 bottom-0 w-0.5 bg-amber-400 pointer-events-none" style="left: 50%;">
+                <div class="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-amber-400 text-black font-bold text-xs flex items-center justify-center shadow-lg">
+                  ↔
+                </div>
+              </div>
+              <div id="cmpLeftBadge" class="absolute top-3 left-3 mono text-xs px-2.5 py-1 rounded bg-black/75 text-white pointer-events-none">
+                LINEAR RAW
+              </div>
+              <div id="cmpRightBadge" class="absolute top-3 right-3 mono text-xs px-2.5 py-1 rounded bg-black/75 text-amber-300 pointer-events-none">
+                FUJICHROME VELVIA 50
+              </div>
+            </div>
+            <div class="w-full max-w-[460px] flex items-center gap-3 text-xs">
+              <span class="mono text-[var(--muted-foreground)]">SPLIT</span>
+              <input id="cmpSlider" type="range" min="0" max="100" value="50" class="w-full" />
+              <span id="cmpPct" class="mono tabular-nums w-10 text-right">50%</span>
+            </div>
+          </div>
+
+          <div class="md:col-span-5 space-y-4 min-w-0 text-xs">
+            <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-4 space-y-3">
+              <div>
+                <label class="mono text-[var(--muted-foreground)] block mb-1.5">LEFT IMAGE</label>
+                <select id="cmpLeftSelect" class="w-full mono rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] px-3 py-2"></select>
+              </div>
+              <div>
+                <label class="mono text-[var(--muted-foreground)] block mb-1.5">RIGHT IMAGE</label>
+                <select id="cmpRightSelect" class="w-full mono rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] px-3 py-2"></select>
+              </div>
+            </div>
+
+            <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-4 space-y-2.5">
+              <div class="mono text-[var(--primary)] font-semibold">WHAT TO LOOK FOR</div>
+              <p id="cmpNotesLeft" class="text-[var(--muted-foreground)] leading-relaxed"></p>
+              <div class="border-t border-[var(--border)] pt-2">
+                <p id="cmpNotesRight" class="text-[var(--muted-foreground)] leading-relaxed"></p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- CONTACT SHEET GALLERY OF ALL 11 RENDERS -->
+      <section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 sm:p-6 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <span class="mono text-xs uppercase tracking-wider text-[var(--primary)]">Contact Sheet</span>
+            <h2 class="text-xl font-semibold mt-0.5">All 10 Film Stocks + Linear RAW</h2>
+          </div>
+          <div id="showcaseFilterBar" class="flex flex-wrap gap-1.5 text-xs">
+            <button data-filter="ALL" class="sc-filter mono px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">All (11)</button>
+            <button data-filter="Cinema" class="sc-filter mono px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] cursor-pointer">Cinema</button>
+            <button data-filter="Color Neg" class="sc-filter mono px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] cursor-pointer">Color Neg</button>
+            <button data-filter="Slide E-6" class="sc-filter mono px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] cursor-pointer">Slide E-6</button>
+            <button data-filter="B&W" class="sc-filter mono px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] cursor-pointer">B&amp;W</button>
+          </div>
+        </div>
+
+        <div id="showcaseGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+      </section>
+    </div><!-- END TAB 2: REAL RAW SHOWCASE -->
+
+    <!-- LIGHTBOX MODAL -->
+    <div id="lightboxModal" class="hidden fixed inset-0 z-50 bg-black/90 backdrop-blur-sm flex items-center justify-center p-4" onclick="closeLightbox()">
+      <div class="relative max-w-2xl w-full flex flex-col items-center gap-3" onclick="event.stopPropagation()">
+        <div class="w-full flex items-center justify-between text-white">
+          <div>
+            <div id="lbTitle" class="font-semibold text-base"></div>
+            <div id="lbMeta" class="mono text-xs text-zinc-400"></div>
+          </div>
+          <button onclick="closeLightbox()" class="mono text-xs px-3 py-1.5 rounded-lg border border-zinc-700 bg-zinc-900 text-white cursor-pointer">Close ✕</button>
+        </div>
+        <img id="lbImg" src="" alt="" class="max-h-[80vh] w-auto rounded-xl border border-zinc-800 shadow-2xl" />
+      </div>
+    </div>
 
     <footer class="text-center text-xs text-[var(--muted-foreground)] pb-4">
       HalideLab Physics Architecture · Scene-Referred 32-Bit Linear Float → Malvar-He-Cutler DNG → Silver Halide Emulsion → 32-Bit IEEE 754 TIFF &amp; JPEG
@@ -1283,12 +1436,190 @@
       drawCrystalLab();
     }
 
+    // =========================================================================
+    // REAL RAW SHOWCASE TAB + SPLIT-WIPE COMPARATOR + LIGHTBOX
+    // =========================================================================
+    const SHOWCASE_ITEMS = [
+      { id: 'RAW', name: 'Linear RAW Reference', short: 'LINEAR RAW', family: 'Reference', iso: 'BASE', color: '#94A3B8', file: 'showcase/00_raw_linear.jpg', note: 'Untouched 32-bit linear light decoded straight from Fujifilm X-T4 DSCF0298.RAF with gentle display roll-off.' },
+      { id: 'KODAK_PORTRA_400', name: 'Kodak Portra 400', short: 'PORTRA 400', family: 'Color Neg', iso: 'ISO 400', color: '#E6B67A', file: 'showcase/03_kodak_portra_400.jpg', note: 'Ultra-fine T-grain, wide pastel latitude (γ = 0.90), airy cream shadows, soft sage foliage, and warm highlights.' },
+      { id: 'KODAK_GOLD_200', name: 'Kodak Gold 200', short: 'GOLD 200', family: 'Color Neg', iso: 'ISO 200', color: '#F2C14E', file: 'showcase/04_kodak_gold_200.jpg', note: 'Sunlit honey-amber warmth, saturated golden highlights, and nostalgic medium silver grain.' },
+      { id: 'FUJI_SUPERIA_400', name: 'Fuji Superia 400', short: 'SUPERIA 400', family: 'Color Neg', iso: 'ISO 400', color: '#4BB583', file: 'showcase/05_fuji_superia_400.jpg', note: '4th cyan-green emulsion layer bringing cool mint shadows and crisp emerald grass & foliage.' },
+      { id: 'LIMINAL_640T', name: 'Liminal 640T', short: 'LIMINAL 640T', family: 'Cinema', iso: 'ISO 640', color: '#E87A45', file: 'showcase/01_liminal_640t.jpg', note: '3200K tungsten cinema stock without remjet: subtle crimson halation blooming off sunlit grass blades + cool teal shadows.' },
+      { id: 'IMPOSSIBLE_640T', name: 'Impossible 640T', short: 'IMP 640T', family: 'Cinema', iso: 'ISO 640', color: '#E0485A', file: 'showcase/02_impossible_640t.jpg', note: 'Pushed +1.5 tungsten cinema emulsion with pronounced fiery crimson-amber halation backscatter and expressive grain.' },
+      { id: 'FUJI_VELVIA_50', name: 'Fujichrome Velvia 50', short: 'VELVIA 50', family: 'Slide E-6', iso: 'ISO 50', color: '#D9539B', file: 'showcase/06_fuji_velvia_50.jpg', note: 'Hyper-saturated emerald foliage, jewel-toned bokeh, velvety deep black fur, and razor-fine ISO 50 grain.' },
+      { id: 'KODAK_EKTACHROME_E100', name: 'Ektachrome E100', short: 'EKTACHROME E100', family: 'Slide E-6', iso: 'ISO 100', color: '#5FA8E6', file: 'showcase/07_kodak_ektachrome_e100.jpg', note: 'Clean modern slide transparency with crisp edge acutance, vibrant greens, and balanced neutral whites.' },
+      { id: 'KODAK_TRIX_400', name: 'Kodak Tri-X 400', short: 'TRI-X 400', family: 'B&W', iso: 'ISO 400', color: '#E3DAC9', file: 'showcase/08_kodak_trix_400.jpg', note: 'Gritty cubic silver grain (1.36×), dramatic S-curve contrast (γ = 1.26), fierce Eberhard acutance, and warm fiber print tone.' },
+      { id: 'ILFORD_HP5_400', name: 'Ilford HP5 Plus', short: 'HP5+ 400', family: 'B&W', iso: 'ISO 400', color: '#AEBAC6', file: 'showcase/09_ilford_hp5_400.jpg', note: 'Wide documentary latitude (γ = 0.98) preserving curl detail in shadows with creamy neutral baryta midtones.' },
+      { id: 'TECHNOIR_BW', name: 'Technoir BW', short: 'TECHNOIR 800', family: 'B&W', iso: 'ISO 800', color: '#8FA7BD', file: 'showcase/10_technoir_bw.jpg', note: 'High-speed cinema monochrome with selenium-cooled silver shadows and subtle optical bloom.' },
+    ];
+    const showcaseById = Object.fromEntries(SHOWCASE_ITEMS.map(x => [x.id, x]));
+    let activeShowcaseFilter = 'ALL';
+
+    function switchTab(tabName) {
+      const isShowcase = tabName === 'showcase';
+      document.getElementById('tab-engine').classList.toggle('hidden', isShowcase);
+      document.getElementById('tab-showcase').classList.toggle('hidden', !isShowcase);
+
+      const engBtn = document.getElementById('navTabEngine');
+      const scBtn = document.getElementById('navTabShowcase');
+      engBtn.className = `tab-nav-btn mono text-xs px-3 py-1.5 rounded-lg transition cursor-pointer ${!isShowcase ? 'bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'}`;
+      scBtn.className = `tab-nav-btn mono text-xs px-3 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1.5 ${isShowcase ? 'bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'}`;
+
+      const targetHash = isShowcase ? '#showcase' : '#engine';
+      if (window.location.hash !== targetHash) {
+        history.replaceState(null, '', targetHash);
+      }
+      if (!isShowcase) drawAll();
+    }
+
+    function updateComparator() {
+      const l = showcaseById[document.getElementById('cmpLeftSelect').value];
+      const r = showcaseById[document.getElementById('cmpRightSelect').value];
+      const pct = parseFloat(document.getElementById('cmpSlider').value);
+
+      document.getElementById('cmpLeftImg').src = l.file;
+      document.getElementById('cmpRightImg').src = r.file;
+      document.getElementById('cmpLeftBadge').textContent = l.short;
+      document.getElementById('cmpRightBadge').textContent = r.short;
+      document.getElementById('cmpLeftClip').style.clipPath = `inset(0 ${100 - pct}% 0 0)`;
+      document.getElementById('cmpDivider').style.left = `${pct}%`;
+      document.getElementById('cmpPct').textContent = `${Math.round(pct)}%`;
+      document.getElementById('cmpNotesLeft').innerHTML = `<strong class="text-[var(--foreground)]">Left · ${l.name}:</strong> ${l.note}`;
+      document.getElementById('cmpNotesRight').innerHTML = `<strong class="text-[var(--foreground)]">Right · ${r.name}:</strong> ${r.note}`;
+    }
+
+    function renderShowcaseGrid() {
+      const grid = document.getElementById('showcaseGrid');
+      grid.innerHTML = '';
+      const filtered = SHOWCASE_ITEMS.filter(item =>
+        activeShowcaseFilter === 'ALL' || item.family === activeShowcaseFilter
+      );
+      filtered.forEach(item => {
+        const card = document.createElement('article');
+        card.className = 'rounded-xl overflow-hidden border border-[var(--border)] bg-[var(--background)] flex flex-col';
+        card.innerHTML = `
+          <div class="relative aspect-[2/3] bg-black overflow-hidden cursor-pointer group" onclick="openLightbox('${item.id}')">
+            <img src="${item.file}" alt="${item.name}" loading="lazy" class="w-full h-full object-cover transition duration-300 group-hover:scale-[1.02]" />
+            <div class="absolute top-2.5 left-2.5 mono text-xs px-2 py-0.5 rounded bg-black/75 text-white flex items-center gap-1.5">
+              <span class="inline-block w-2 h-2 rounded-full" style="background:${item.color}"></span>
+              ${item.short}
+            </div>
+            <div class="absolute top-2.5 right-2.5 mono text-xs px-2 py-0.5 rounded bg-black/70 text-zinc-300">
+              ${item.iso}
+            </div>
+          </div>
+          <div class="p-3.5 space-y-2 flex-1 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="font-semibold text-sm text-[var(--foreground)]">${item.name}</h3>
+                <span class="mono text-xs text-[var(--muted-foreground)]">${item.family}</span>
+              </div>
+              <p class="text-xs text-[var(--muted-foreground)] mt-1 leading-relaxed">${item.note}</p>
+            </div>
+            <div class="flex gap-2 pt-2">
+              <button onclick="compareItem('${item.id}')" class="flex-1 mono text-xs py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:border-[var(--primary)] cursor-pointer">
+                Compare
+              </button>
+              <button onclick="openLightbox('${item.id}')" class="mono text-xs px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">
+                Zoom
+              </button>
+            </div>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function compareItem(id) {
+      document.getElementById('cmpLeftSelect').value = id === 'RAW' ? 'KODAK_PORTRA_400' : 'RAW';
+      document.getElementById('cmpRightSelect').value = id;
+      updateComparator();
+      document.getElementById('cmpStage').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    function openLightbox(id) {
+      const item = showcaseById[id];
+      if (!item) return;
+      document.getElementById('lbTitle').textContent = item.name;
+      document.getElementById('lbMeta').textContent = `${item.family} · ${item.iso} · Fujifilm X-T4 DSCF0298.RAF`;
+      document.getElementById('lbImg').src = item.file;
+      document.getElementById('lightboxModal').classList.remove('hidden');
+    }
+
+    function closeLightbox() {
+      document.getElementById('lightboxModal').classList.add('hidden');
+    }
+
+    function initShowcase() {
+      const lSel = document.getElementById('cmpLeftSelect');
+      const rSel = document.getElementById('cmpRightSelect');
+      SHOWCASE_ITEMS.forEach(item => {
+        [lSel, rSel].forEach(sel => {
+          const opt = document.createElement('option');
+          opt.value = item.id;
+          opt.textContent = `${item.name} (${item.iso})`;
+          sel.appendChild(opt);
+        });
+      });
+      lSel.value = 'RAW';
+      rSel.value = 'FUJI_VELVIA_50';
+
+      lSel.addEventListener('change', updateComparator);
+      rSel.addEventListener('change', updateComparator);
+      document.getElementById('cmpSlider').addEventListener('input', updateComparator);
+
+      // Direct drag on split-wipe image (pointer events for mouse + touch!)
+      const stage = document.getElementById('cmpStage');
+      let dragging = false;
+      function setWipeFromPointer(e) {
+        const rect = stage.getBoundingClientRect();
+        const pct = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
+        document.getElementById('cmpSlider').value = pct;
+        updateComparator();
+      }
+      stage.addEventListener('pointerdown', e => { dragging = true; stage.setPointerCapture(e.pointerId); setWipeFromPointer(e); });
+      stage.addEventListener('pointermove', e => { if (dragging) setWipeFromPointer(e); });
+      stage.addEventListener('pointerup', () => { dragging = false; });
+      stage.addEventListener('pointercancel', () => { dragging = false; });
+
+      document.querySelectorAll('.preset-cmp').forEach(btn => {
+        btn.onclick = () => {
+          lSel.value = btn.dataset.l;
+          rSel.value = btn.dataset.r;
+          updateComparator();
+        };
+      });
+
+      document.querySelectorAll('.sc-filter').forEach(btn => {
+        btn.onclick = () => {
+          activeShowcaseFilter = btn.dataset.filter;
+          document.querySelectorAll('.sc-filter').forEach(b => {
+            const on = b.dataset.filter === activeShowcaseFilter;
+            b.className = `sc-filter mono px-3 py-1.5 rounded-lg border border-[var(--border)] cursor-pointer ${on ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--background)] text-[var(--foreground)]'}`;
+          });
+          renderShowcaseGrid();
+        };
+      });
+
+      document.getElementById('navTabEngine').onclick = () => switchTab('engine');
+      document.getElementById('navTabShowcase').onclick = () => switchTab('showcase');
+      window.addEventListener('keydown', e => { if (e.key === 'Escape') closeLightbox(); });
+      window.addEventListener('hashchange', () => {
+        switchTab(window.location.hash === '#showcase' ? 'showcase' : 'engine');
+      });
+
+      updateComparator();
+      renderShowcaseGrid();
+      switchTab(window.location.hash === '#showcase' ? 'showcase' : 'engine');
+    }
+
     document.getElementById('themeToggle').addEventListener('click', () => {
       document.documentElement.classList.toggle('light');
       drawAll();
     });
     window.addEventListener('themechange', drawAll);
     initUi();
+    initShowcase();
   </script>
 </body>
 </html>

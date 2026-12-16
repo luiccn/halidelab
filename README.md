@@ -4,7 +4,7 @@
 
 Starts from linear 12/14-bit RAW negatives (`DNG`) and simulates the optical and chemical physics of analog film on-device: spectral emulsion sensitivity, remjet-less red/amber halation backscatter, 3-population silver halide crystal development, Eberhard edge micro-contrast, Hurter & Driffield (H&D) sensitometric characteristic curves, and virtual film scanning.
 
-> **[Explore the Interactive Physics Engine Guide (GitHub Pages)](https://luiccn.github.io/halidelab/)** — live 10-stock browser simulator, remjet-less halation cross-section, H&D curve plotter, and silver halide grain microscope.
+> **[Explore the Interactive Physics Engine Guide](https://luiccn.github.io/halidelab/)** · **[Real Fujifilm X-T4 RAW 10-Film Showcase](https://luiccn.github.io/halidelab/#showcase)** — live browser simulator, side-by-side split-wipe comparator, remjet-less halation diagram, H&D curve plotter, and grain microscope.
 
 ---
 
