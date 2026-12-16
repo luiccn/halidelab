@@ -11,6 +11,8 @@ private struct MetalDevelopUniforms {
   var isE6Slide: UInt32
   var showOverlay: UInt32
   var mtfStep: Int32
+  var crystalType: UInt32
+  var bleachedDyeCloud: UInt32
 
   var totalGain: Float
   var filterR: Float
@@ -154,6 +156,8 @@ final class MetalHalideEngine {
       isE6Slide: stock.process == .e6Slide ? 1 : 0,
       showOverlay: showClippingOverlay ? 1 : 0,
       mtfStep: mtfStep,
+      crystalType: recipe.crystalOverride.resolve(for: stock).intId,
+      bleachedDyeCloud: stock.bleachedDyeCloud ? 1 : 0,
       totalGain: pp.totalGain, filterR: fR, filterG: fG, filterB: fB,
       halThresh: stock.halThresh, halAmt: halAmt,
       mtfAlphaR: min(0.32, stock.mtfBlurSigma * 0.28),
@@ -323,6 +327,7 @@ final class MetalHalideEngine {
     uint width, height, hw, hh;
     uint isMono, isE6Slide, showOverlay;
     int mtfStep;
+    uint crystalType, bleachedDyeCloud;
 
     float totalGain, filterR, filterG, filterB;
     float halThresh, halAmt, mtfAlphaR, mtfAlphaG, mtfAlphaB;
@@ -369,7 +374,68 @@ final class MetalHalideEngine {
     return v * comp;
   }
 
-  inline float simCrystalNoisePhysical(float gx, float gy, int seed, float exposure, float grainAmt, float clump, float shadowSup) {
+  inline float mSmoothstep(float e0, float e1, float x) {
+    float t = clamp((x - e0) / (e1 - e0), 0.0f, 1.0f);
+    return t * t * (3.0f - 2.0f * t);
+  }
+
+  inline float voronoiCrystalSignal(float fx, float fy, int seed, uint crystalType, uint bleachedDyeCloud) {
+    int ix = int(floor(fx));
+    int iy = int(floor(fy));
+    float minD1Sq = 1e9f;
+    float minD2Sq = 1e9f;
+    float bestVal = 0.0f;
+
+    for (int dy = -1; dy <= 1; dy++) {
+      int cyCell = iy + dy;
+      for (int dx = -1; dx <= 1; dx++) {
+        int cxCell = ix + dx;
+        float px = float(cxCell) + 0.14f + 0.72f * hashFloat(cxCell, cyCell, seed);
+        float py = float(cyCell) + 0.14f + 0.72f * hashFloat(cxCell, cyCell, seed + 53);
+        float ddx = fx - px;
+        float ddy = fy - py;
+        float dSq = ddx * ddx + ddy * ddy;
+        if (dSq < minD1Sq) {
+          minD2Sq = minD1Sq;
+          minD1Sq = dSq;
+          bestVal = (hashFloat(cxCell, cyCell, seed + 137) - 0.5f) * 2.0f;
+        } else if (dSq < minD2Sq) {
+          minD2Sq = dSq;
+        }
+      }
+    }
+
+    float d1 = sqrt(minD1Sq);
+    float d2 = sqrt(minD2Sq);
+    float edgeDist = max(0.0f, d2 - d1);
+
+    if (crystalType == 0u) {
+      float platelet = mSmoothstep(0.0f, 0.24f, edgeDist) * (1.0f - mSmoothstep(0.46f, 0.78f, d1));
+      if (bleachedDyeCloud != 0u) {
+        float shape = exp(-minD1Sq * 2.8f) * 0.58f + platelet * 0.42f;
+        return bestVal * shape * 1.15f;
+      } else {
+        float shape = platelet * 0.78f + exp(-minD1Sq * 5.0f) * 0.22f;
+        return bestVal * shape * 1.32f;
+      }
+    } else if (crystalType == 1u) {
+      float speck = exp(-minD1Sq * 8.5f);
+      if (bleachedDyeCloud != 0u) {
+        float shape = exp(-minD1Sq * 3.8f) * 0.65f + speck * 0.35f;
+        return bestVal * shape * 1.40f;
+      } else {
+        float shape = speck * 0.82f + (1.0f - mSmoothstep(0.0f, 0.42f, d1)) * 0.35f;
+        return bestVal * shape * 1.65f;
+      }
+    } else {
+      float core = exp(-minD1Sq * 5.0f);
+      float shell = mSmoothstep(0.0f, 0.22f, edgeDist) * (1.0f - mSmoothstep(0.50f, 0.85f, d1));
+      float shape = (bleachedDyeCloud != 0u) ? (core * 0.55f + shell * 0.45f) : (core * 0.65f + shell * 0.55f);
+      return bestVal * shape * 1.48f;
+    }
+  }
+
+  inline float simCrystalNoisePhysical(float gx, float gy, int seed, float exposure, float grainAmt, float clump, float shadowSup, uint crystalType, uint bleachedDyeCloud) {
     if (grainAmt <= 0.001f) return 0.0f;
     float pF = 1.0f - exp(-exposure * 9.5f);
     float pM = 1.0f - exp(-exposure * 2.8f);
@@ -378,11 +444,19 @@ final class MetalHalideEngine {
     float eF = sqrt(max(0.0f, pF * (1.0f - pF * 0.72f))) * dlt;
     float eM = sqrt(max(0.0f, pM * (1.0f - pM * 0.62f)));
     float eS = sqrt(max(0.0f, pS * (1.0f - pS * 0.45f)));
-    float nFine = sampleLatticeGaussian(gx, gy, seed);
-    float nMed = sampleLatticeGaussian(gx * 0.5f, gy * 0.5f, seed + 31);
-    float nCoarse = sampleLatticeGaussian(gx * 0.25f, gy * 0.25f, seed + 67);
-    float comb = nFine * eS * 0.55f + nMed * eM * (0.45f + clump * 0.35f) + nCoarse * eF * (0.28f + clump * 0.42f);
-    return clamp(comb * 0.165f * grainAmt, -0.62f, 0.85f);
+
+    float freqMult = (crystalType == 0u) ? 0.78f : ((crystalType == 1u) ? 0.95f : 0.56f);
+    float nFine;
+    if (bleachedDyeCloud != 0u) {
+      nFine = sampleLatticeGaussian(gx * 0.85f, gy * 0.85f, seed) * 0.72f;
+    } else {
+      float grit = (crystalType == 1u) ? 1.12f : 0.92f;
+      nFine = sampleLatticeGaussian(gx, gy, seed) * grit;
+    }
+    float nMed = voronoiCrystalSignal(gx * 0.48f * freqMult, gy * 0.48f * freqMult, seed + 31, crystalType, bleachedDyeCloud);
+    float nCoarse = voronoiCrystalSignal(gx * 0.24f * freqMult, gy * 0.24f * freqMult, seed + 67, crystalType, bleachedDyeCloud);
+    float comb = nFine * eS * 0.50f + nMed * eM * (0.52f + clump * 0.35f) + nCoarse * eF * (0.34f + clump * 0.42f);
+    return clamp(comb * 0.175f * grainAmt, -0.62f, 0.85f);
   }
 
   inline float developCurve(float exposure, constant DevelopUniforms& u, float toeMult, float gamMult) {
@@ -585,7 +659,7 @@ final class MetalHalideEngine {
 
     if (u.isMono != 0u) {
       float panE = max(1e-5f, (u.pan0 * eR + u.pan1 * eG + u.pan2 * eB) * adjBoost);
-      float gr = simCrystalNoisePhysical(gx, gy, 0, panE, u.effGrainAmt, u.effClump, u.shadowSup);
+      float gr = simCrystalNoisePhysical(gx, gy, 0, panE, u.effGrainAmt, u.effClump, u.shadowSup, u.crystalType, u.bleachedDyeCloud);
       float dev = developCurve(panE * (1.0f + gr), u, 1.0f, 1.0f);
       float toned = applyScannerGrade(dev, u.densityGain, u.contrastPow, u.baseFloor);
       dR = clamp(toned * u.paper0 * u.warmthR, 0.0f, 1.25f);
@@ -595,10 +669,10 @@ final class MetalHalideEngine {
       float adjR = max(1e-5f, eR * adjBoost);
       float adjG = max(1e-5f, eG * adjBoost);
       float adjB = max(1e-5f, eB * adjBoost);
-      float sh = simCrystalNoisePhysical(gx, gy, 17, (adjR + adjG + adjB) * 0.333f, u.effGrainAmt * 0.55f, u.effClump, u.shadowSup);
-      float gR = sh + simCrystalNoisePhysical(gx, gy, 1, adjR, u.effGrainAmt * 0.62f, u.effClump, u.shadowSup);
-      float gG = sh + simCrystalNoisePhysical(gx, gy, 2, adjG, u.effGrainAmt * 0.52f, u.effClump, u.shadowSup);
-      float gB = sh + simCrystalNoisePhysical(gx, gy, 3, adjB, u.effGrainAmt * 0.72f, u.effClump, u.shadowSup);
+      float sh = simCrystalNoisePhysical(gx, gy, 17, (adjR + adjG + adjB) * 0.333f, u.effGrainAmt * 0.55f, u.effClump, u.shadowSup, u.crystalType, u.bleachedDyeCloud);
+      float gR = sh + simCrystalNoisePhysical(gx, gy, 1, adjR, u.effGrainAmt * 0.62f, u.effClump, u.shadowSup, u.crystalType, u.bleachedDyeCloud);
+      float gG = sh + simCrystalNoisePhysical(gx, gy, 2, adjG, u.effGrainAmt * 0.52f, u.effClump, u.shadowSup, u.crystalType, u.bleachedDyeCloud);
+      float gB = sh + simCrystalNoisePhysical(gx, gy, 3, adjB, u.effGrainAmt * 0.72f, u.effClump, u.shadowSup, u.crystalType, u.bleachedDyeCloud);
 
       float hR = developCurve(adjR * (1.0f + gR), u, u.toeCh0, u.gamCh0);
       float hG = developCurve(adjG * (1.0f + gG), u, u.toeCh1, u.gamCh1);

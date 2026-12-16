@@ -26,6 +26,65 @@ enum EmulsionProcess: String {
   case bwSilverPrint = "BW_SILVER_PRINT"
 }
 
+enum CrystalType: String, CaseIterable, Identifiable, Codable {
+  case tabularTGrain = "TABULAR_T_GRAIN"
+  case cubicClassic = "CUBIC_CLASSIC"
+  case coreShellDelta = "CORE_SHELL_DELTA"
+
+  var id: String { rawValue }
+
+  var intId: UInt32 {
+    switch self {
+    case .tabularTGrain: return 0
+    case .cubicClassic: return 1
+    case .coreShellDelta: return 2
+    }
+  }
+
+  var shortLabel: String {
+    switch self {
+    case .tabularTGrain: return "T-GRAIN"
+    case .cubicClassic: return "CUBIC"
+    case .coreShellDelta: return "DELTA"
+    }
+  }
+
+  var displayLabel: String {
+    switch self {
+    case .tabularTGrain: return "Tabular T-Grain Platelets"
+    case .cubicClassic: return "Classic 3D Cubic Silver"
+    case .coreShellDelta: return "Delta Core-Shell Tabular"
+    }
+  }
+}
+
+enum CrystalTypeOverride: String, CaseIterable, Identifiable, Codable {
+  case stockDefault = "STOCK_DEFAULT"
+  case tabularTGrain = "TABULAR_T_GRAIN"
+  case cubicClassic = "CUBIC_CLASSIC"
+  case coreShellDelta = "CORE_SHELL_DELTA"
+
+  var id: String { rawValue }
+
+  var shortLabel: String {
+    switch self {
+    case .stockDefault: return "Auto"
+    case .tabularTGrain: return "T-Grain"
+    case .cubicClassic: return "Cubic"
+    case .coreShellDelta: return "Delta"
+    }
+  }
+
+  func resolve(for stock: FilmStock) -> CrystalType {
+    switch self {
+    case .stockDefault: return stock.crystalType
+    case .tabularTGrain: return .tabularTGrain
+    case .cubicClassic: return .cubicClassic
+    case .coreShellDelta: return .coreShellDelta
+    }
+  }
+}
+
 enum FilmFormat: String, CaseIterable, Identifiable, Codable {
   case halfFrame = "HALF_FRAME_18X24"
   case fullFrame35 = "FULL_FRAME_35MM"
@@ -122,6 +181,8 @@ private struct FilmStockJSON: Decodable {
   let description: String
   let isMonochrome: Bool
   let tungstenBalanced: Bool?
+  let crystalType: String?
+  let bleachedDyeCloud: Bool?
   let accentHex: String
   let halationThreshold: Float
   let halationIntensity: Float
@@ -160,6 +221,8 @@ struct FilmStock: Identifiable, Hashable {
   let description: String
   let isMono: Bool
   let tungstenBalanced: Bool
+  let crystalType: CrystalType
+  let bleachedDyeCloud: Bool
   let accentHex: UInt32
 
   // Datasheet-calibrated physical emulsion parameters loaded from shared/film_stocks.json
@@ -214,6 +277,8 @@ struct FilmStock: Identifiable, Hashable {
           description: s.description,
           isMono: s.isMonochrome,
           tungstenBalanced: s.tungstenBalanced ?? false,
+          crystalType: CrystalType(rawValue: s.crystalType ?? "") ?? .tabularTGrain,
+          bleachedDyeCloud: s.bleachedDyeCloud ?? !s.isMonochrome,
           accentHex: hexVal,
           halThresh: s.halationThreshold,
           halInt: s.halationIntensity,
@@ -287,6 +352,7 @@ struct DevelopRecipe: Equatable {
   var pushPullStops: Float = 0.0
   var opticalFilter: OpticalFilter = .none
   var filmFormat: FilmFormat = .fullFrame35
+  var crystalOverride: CrystalTypeOverride = .stockDefault
   var scanDensity: Float = 0.0
   var scanContrast: Float = 1.0
   var scanWarmth: Float = 0.0
@@ -301,6 +367,7 @@ struct SidecarRecipeJSON: Codable {
   let pushPullStops: Float
   let opticalFilter: OpticalFilter
   let filmFormat: FilmFormat
+  let crystalOverride: CrystalTypeOverride?
   let scanDensity: Float
   let scanContrast: Float
   let scanWarmth: Float
@@ -314,6 +381,7 @@ struct SidecarRecipeJSON: Codable {
     self.pushPullStops = recipe.pushPullStops
     self.opticalFilter = recipe.opticalFilter
     self.filmFormat = recipe.filmFormat
+    self.crystalOverride = recipe.crystalOverride
     self.scanDensity = recipe.scanDensity
     self.scanContrast = recipe.scanContrast
     self.scanWarmth = recipe.scanWarmth
@@ -329,6 +397,7 @@ struct SidecarRecipeJSON: Codable {
       pushPullStops: pushPullStops,
       opticalFilter: opticalFilter,
       filmFormat: filmFormat,
+      crystalOverride: crystalOverride ?? .stockDefault,
       scanDensity: scanDensity,
       scanContrast: scanContrast,
       scanWarmth: scanWarmth,

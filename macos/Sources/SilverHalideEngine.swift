@@ -35,6 +35,7 @@ struct MicroscopeTelemetry {
   let densityPercent: Int
   let meanGrainMicrons: Float
   let halationEnergy: Float
+  let crystalLabel: String
 }
 
 struct MicroscopePatch {
@@ -369,7 +370,9 @@ enum SilverHalideEngine {
               gy: gy,
               eR: exposed[idx], eG: exposed[idx + 1], eB: exposed[idx + 2],
               adjBoost: adjBoost,
-              stock: stock, pp: pp,
+              stock: stock,
+              crystalType: recipe.crystalOverride.resolve(for: stock),
+              pp: pp,
               densityGain: densityGain, contrastPow: contrastPow,
               warmthR: warmthR, tintG: tintG, warmthB: warmthB
             )
@@ -499,14 +502,15 @@ enum SilverHalideEngine {
         let filmX = fx * formatCoordScale * 2.4, filmY = fy * formatCoordScale * 2.4
         sumLuma += Double(0.25*eR + 0.62*eG + 0.13*eB)
 
-        let cR = microCrystalField(filmX, filmY, 11, eR, pp.effGrainAmt, pp.effClump, zoomFreq)
-        let cG = microCrystalField(filmX, filmY, 29, eG, pp.effGrainAmt, pp.effClump, zoomFreq)
-        let cB = microCrystalField(filmX, filmY, 47, eB, pp.effGrainAmt, pp.effClump, zoomFreq)
+        let resolvedCrystal = recipe.crystalOverride.resolve(for: stock)
+        let cR = microCrystalField(filmX, filmY, 11, eR, pp.effGrainAmt, pp.effClump, zoomFreq, resolvedCrystal, stock.bleachedDyeCloud)
+        let cG = microCrystalField(filmX, filmY, 29, eG, pp.effGrainAmt, pp.effClump, zoomFreq, resolvedCrystal, stock.bleachedDyeCloud)
+        let cB = microCrystalField(filmX, filmY, 47, eB, pp.effGrainAmt, pp.effClump, zoomFreq, resolvedCrystal, stock.bleachedDyeCloud)
 
         var oR: Float, oG: Float, oB: Float
         if stock.isMono {
           let panE = max(1e-5, stock.pan[0]*eR + stock.pan[1]*eG + stock.pan[2]*eB)
-          let cM = microCrystalField(filmX, filmY, 7, panE, pp.effGrainAmt * 1.15, pp.effClump, zoomFreq)
+          let cM = microCrystalField(filmX, filmY, 7, panE, pp.effGrainAmt * 1.15, pp.effClump, zoomFreq, resolvedCrystal, stock.bleachedDyeCloud)
           let dev = developCurve(panE * (1.0 + cM), stock, pp.effNegGamma, pp.effToe, 1.0, 1.0)
           sumDensity += Double(dev)
           let t = applyScannerGrade(dev, densityGain, contrastPow, stock.floor)
@@ -561,6 +565,8 @@ enum SilverHalideEngine {
       return "SPECULAR · Zone IX+"
     }()
     let microns = max(0.42, min(2.1, (1.65 - avgD * 0.92) * pp.effGrainAmt / max(0.5, recipe.filmFormat.refScale)))
+    let cType = recipe.crystalOverride.resolve(for: stock)
+    let cLabel = "\(cType.shortLabel) · \(stock.bleachedDyeCloud ? "DYE CLOUD" : "METALLIC Ag")"
 
     return MicroscopePatch(
       cgImage: makeCGImage(rgba: rgba, w: outSize, h: outSize),
@@ -568,7 +574,8 @@ enum SilverHalideEngine {
         zoneLabel: zone,
         densityPercent: Int((avgD * 100).rounded()),
         meanGrainMicrons: microns,
-        halationEnergy: Float(sumHalation / total)
+        halationEnergy: Float(sumHalation / total),
+        crystalLabel: cLabel
       )
     )
   }
@@ -608,7 +615,9 @@ enum SilverHalideEngine {
       gy: Float(y) * coordScale,
       eR: eR, eG: eG, eB: eB,
       adjBoost: 1.0,
-      stock: stock, pp: pp,
+      stock: stock,
+      crystalType: recipe.crystalOverride.resolve(for: stock),
+      pp: pp,
       densityGain: densityGain, contrastPow: contrastPow,
       warmthR: warmthR, tintG: tintG, warmthB: warmthB
     )
@@ -630,6 +639,7 @@ enum SilverHalideEngine {
     eB: Float,
     adjBoost: Float,
     stock: FilmStock,
+    crystalType: CrystalType,
     pp: PushPullPhysics,
     densityGain: Float,
     contrastPow: Float,
@@ -637,9 +647,10 @@ enum SilverHalideEngine {
     tintG: Float,
     warmthB: Float
   ) -> (Float, Float, Float) {
+    let dyeCloud = stock.bleachedDyeCloud
     if stock.isMono {
       let panE = max(1e-5, (stock.pan[0] * eR + stock.pan[1] * eG + stock.pan[2] * eB) * adjBoost)
-      let gr = simCrystalNoisePhysical(gx, gy, 0, panE, pp.effGrainAmt, pp.effClump, stock.shadowGrainSuppression)
+      let gr = simCrystalNoisePhysical(gx, gy, 0, panE, pp.effGrainAmt, pp.effClump, stock.shadowGrainSuppression, crystalType, dyeCloud)
       let dev = developCurve(panE * (1.0 + gr), stock, pp.effNegGamma, pp.effToe, 1.0, 1.0)
       let toned = applyScannerGrade(dev, densityGain, contrastPow, stock.floor)
       return (
@@ -651,10 +662,10 @@ enum SilverHalideEngine {
       let adjR = max(1e-5, eR * adjBoost)
       let adjG = max(1e-5, eG * adjBoost)
       let adjB = max(1e-5, eB * adjBoost)
-      let sh = simCrystalNoisePhysical(gx, gy, 17, (adjR + adjG + adjB) * 0.333, pp.effGrainAmt * 0.55, pp.effClump, stock.shadowGrainSuppression)
-      let gR = sh + simCrystalNoisePhysical(gx, gy, 1, adjR, pp.effGrainAmt * 0.62, pp.effClump, stock.shadowGrainSuppression)
-      let gG = sh + simCrystalNoisePhysical(gx, gy, 2, adjG, pp.effGrainAmt * 0.52, pp.effClump, stock.shadowGrainSuppression)
-      let gB = sh + simCrystalNoisePhysical(gx, gy, 3, adjB, pp.effGrainAmt * 0.72, pp.effClump, stock.shadowGrainSuppression)
+      let sh = simCrystalNoisePhysical(gx, gy, 17, (adjR + adjG + adjB) * 0.333, pp.effGrainAmt * 0.55, pp.effClump, stock.shadowGrainSuppression, crystalType, dyeCloud)
+      let gR = sh + simCrystalNoisePhysical(gx, gy, 1, adjR, pp.effGrainAmt * 0.62, pp.effClump, stock.shadowGrainSuppression, crystalType, dyeCloud)
+      let gG = sh + simCrystalNoisePhysical(gx, gy, 2, adjG, pp.effGrainAmt * 0.52, pp.effClump, stock.shadowGrainSuppression, crystalType, dyeCloud)
+      let gB = sh + simCrystalNoisePhysical(gx, gy, 3, adjB, pp.effGrainAmt * 0.72, pp.effClump, stock.shadowGrainSuppression, crystalType, dyeCloud)
 
       let hR = developCurve(adjR * (1.0 + gR), stock, pp.effNegGamma, pp.effToe, stock.toeCh[0], stock.gamCh[0])
       let hG = developCurve(adjG * (1.0 + gG), stock, pp.effNegGamma, pp.effToe, stock.toeCh[1], stock.gamCh[1])
@@ -772,7 +783,87 @@ enum SilverHalideEngine {
   }
 
   @inline(__always)
-  static func simCrystalNoisePhysical(_ gx: Float, _ gy: Float, _ seed: Int, _ exposure: Float, _ grainAmt: Float, _ clump: Float, _ shadowSup: Float) -> Float {
+  static func smoothstep(_ e0: Float, _ e1: Float, _ x: Float) -> Float {
+    let t = max(0.0, min(1.0, (x - e0) / (e1 - e0)))
+    return t * t * (3.0 - 2.0 * t)
+  }
+
+  @inline(__always)
+  static func voronoiCrystalSignal(
+    _ fx: Float,
+    _ fy: Float,
+    _ seed: Int,
+    _ crystalType: CrystalType,
+    _ bleachedDyeCloud: Bool
+  ) -> Float {
+    let ix = Int(floorf(fx))
+    let iy = Int(floorf(fy))
+    var minD1Sq: Float = 1e9
+    var minD2Sq: Float = 1e9
+    var bestVal: Float = 0
+
+    for dy in -1...1 {
+      let cyCell = iy + dy
+      for dx in -1...1 {
+        let cxCell = ix + dx
+        let px = Float(cxCell) + 0.14 + 0.72 * hashFloat(cxCell, cyCell, seed)
+        let py = Float(cyCell) + 0.14 + 0.72 * hashFloat(cxCell, cyCell, seed + 53)
+        let ddx = fx - px
+        let ddy = fy - py
+        let dSq = ddx * ddx + ddy * ddy
+        if dSq < minD1Sq {
+          minD2Sq = minD1Sq
+          minD1Sq = dSq
+          bestVal = (hashFloat(cxCell, cyCell, seed + 137) - 0.5) * 2.0
+        } else if dSq < minD2Sq {
+          minD2Sq = dSq
+        }
+      }
+    }
+
+    let d1 = sqrt(minD1Sq)
+    let d2 = sqrt(minD2Sq)
+    let edgeDist = max(0.0, d2 - d1)
+
+    switch crystalType {
+    case .tabularTGrain:
+      let platelet = smoothstep(0.0, 0.24, edgeDist) * (1.0 - smoothstep(0.46, 0.78, d1))
+      if bleachedDyeCloud {
+        let shape = exp(-minD1Sq * 2.8) * 0.58 + platelet * 0.42
+        return bestVal * shape * 1.15
+      } else {
+        let shape = platelet * 0.78 + exp(-minD1Sq * 5.0) * 0.22
+        return bestVal * shape * 1.32
+      }
+    case .cubicClassic:
+      let speck = exp(-minD1Sq * 8.5)
+      if bleachedDyeCloud {
+        let shape = exp(-minD1Sq * 3.8) * 0.65 + speck * 0.35
+        return bestVal * shape * 1.40
+      } else {
+        let shape = speck * 0.82 + (1.0 - smoothstep(0.0, 0.42, d1)) * 0.35
+        return bestVal * shape * 1.65
+      }
+    case .coreShellDelta:
+      let core = exp(-minD1Sq * 5.0)
+      let shell = smoothstep(0.0, 0.22, edgeDist) * (1.0 - smoothstep(0.50, 0.85, d1))
+      let shape = bleachedDyeCloud ? (core * 0.55 + shell * 0.45) : (core * 0.65 + shell * 0.55)
+      return bestVal * shape * 1.48
+    }
+  }
+
+  @inline(__always)
+  static func simCrystalNoisePhysical(
+    _ gx: Float,
+    _ gy: Float,
+    _ seed: Int,
+    _ exposure: Float,
+    _ grainAmt: Float,
+    _ clump: Float,
+    _ shadowSup: Float,
+    _ crystalType: CrystalType,
+    _ bleachedDyeCloud: Bool
+  ) -> Float {
     if grainAmt <= 0.001 { return 0 }
     let pF = 1.0 - exp(-exposure * 9.5)
     let pM = 1.0 - exp(-exposure * 2.8)
@@ -781,25 +872,56 @@ enum SilverHalideEngine {
     let eF = sqrt(max(0, pF * (1.0 - pF * 0.72))) * dlt
     let eM = sqrt(max(0, pM * (1.0 - pM * 0.62)))
     let eS = sqrt(max(0, pS * (1.0 - pS * 0.45)))
-    let nFine = sampleLatticeGaussian(gx, gy, seed)
-    let nMed = sampleLatticeGaussian(gx * 0.5, gy * 0.5, seed + 31)
-    let nCoarse = sampleLatticeGaussian(gx * 0.25, gy * 0.25, seed + 67)
-    let comb = nFine * eS * 0.55 + nMed * eM * (0.45 + clump * 0.35) + nCoarse * eF * (0.28 + clump * 0.42)
-    return max(-0.62, min(0.85, comb * 0.165 * grainAmt))
+
+    let freqMult: Float = {
+      switch crystalType {
+      case .tabularTGrain: return 0.78
+      case .cubicClassic: return 0.95
+      case .coreShellDelta: return 0.56
+      }
+    }()
+
+    let nFine: Float
+    if bleachedDyeCloud {
+      nFine = sampleLatticeGaussian(gx * 0.85, gy * 0.85, seed) * 0.72
+    } else {
+      let grit: Float = (crystalType == .cubicClassic) ? 1.12 : 0.92
+      nFine = sampleLatticeGaussian(gx, gy, seed) * grit
+    }
+    let nMed = voronoiCrystalSignal(gx * 0.48 * freqMult, gy * 0.48 * freqMult, seed + 31, crystalType, bleachedDyeCloud)
+    let nCoarse = voronoiCrystalSignal(gx * 0.24 * freqMult, gy * 0.24 * freqMult, seed + 67, crystalType, bleachedDyeCloud)
+    let comb = nFine * eS * 0.50 + nMed * eM * (0.52 + clump * 0.35) + nCoarse * eF * (0.34 + clump * 0.42)
+    return max(-0.62, min(0.85, comb * 0.175 * grainAmt))
   }
 
-  static func microCrystalField(_ filmX: Float, _ filmY: Float, _ seed: Int, _ exposure: Float, _ grainAmt: Float, _ clump: Float, _ zoomFreq: Float) -> Float {
+  static func microCrystalField(
+    _ filmX: Float,
+    _ filmY: Float,
+    _ seed: Int,
+    _ exposure: Float,
+    _ grainAmt: Float,
+    _ clump: Float,
+    _ zoomFreq: Float,
+    _ crystalType: CrystalType,
+    _ bleachedDyeCloud: Bool
+  ) -> Float {
     if grainAmt <= 0.001 { return 0 }
-    let coarse = smoothCrystal(filmX * 0.65, filmY * 0.65, seed + 13)
-    let med = smoothCrystal(filmX * 1.45, filmY * 1.45, seed + 41)
-    let fine = smoothCrystal(filmX * 3.1, filmY * 3.1, seed + 97)
+    let freqMult: Float = {
+      switch crystalType {
+      case .tabularTGrain: return 0.82
+      case .cubicClassic: return 1.05
+      case .coreShellDelta: return 0.58
+      }
+    }()
+    let coarse = voronoiCrystalSignal(filmX * 0.55 * freqMult, filmY * 0.55 * freqMult, seed + 13, crystalType, bleachedDyeCloud)
+    let med = voronoiCrystalSignal(filmX * 1.15 * freqMult, filmY * 1.15 * freqMult, seed + 41, crystalType, bleachedDyeCloud)
+    let fine = voronoiCrystalSignal(filmX * 2.25 * freqMult, filmY * 2.25 * freqMult, seed + 97, crystalType, bleachedDyeCloud)
     let sF = exp(-exposure * 4.5)
     let mF = (exposure * 3.2) * exp(-exposure * 1.3)
     let hF = 1.0 - exp(-exposure * 1.6)
-    let cTab = coarse > (0.25 - sF * 0.15) ? coarse : coarse * 0.35
-    let raw = cTab * (0.34 + sF * 0.48 + clump * 0.25) + med * (0.42 + mF * 0.55) + fine * (0.28 + hF * 0.32)
-    let zBoost = 0.85 + min(1.0, zoomFreq / 10.0) * 0.55
-    return max(-0.72, min(0.95, raw * 0.28 * grainAmt * zBoost))
+    let raw = coarse * (0.40 + sF * 0.52 + clump * 0.25) + med * (0.48 + mF * 0.55) + fine * (0.30 + hF * 0.34)
+    let zBoost = 0.88 + min(1.0, zoomFreq / 10.0) * 0.55
+    return max(-0.72, min(0.95, raw * 0.30 * grainAmt * zBoost))
   }
 
   private static func smoothCrystal(_ x: Float, _ y: Float, _ seed: Int) -> Float {

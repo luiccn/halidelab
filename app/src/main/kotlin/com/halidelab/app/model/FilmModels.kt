@@ -29,6 +29,32 @@ enum class EmulsionProcess {
 }
 
 @Serializable
+enum class CrystalType(
+  val shortLabel: String,
+  val displayLabel: String,
+  val intId: Int,
+) {
+  TABULAR_T_GRAIN("T-GRAIN", "Tabular T-Grain Platelets", 0),
+  CUBIC_CLASSIC("CUBIC", "Classic 3D Cubic Silver", 1),
+  CORE_SHELL_DELTA("DELTA", "Core-Shell Epitaxial Tabular", 2),
+}
+
+@Serializable
+enum class CrystalTypeOverride(val shortLabel: String, val label: String) {
+  STOCK_DEFAULT("AUTO", "Stock Default Crystal"),
+  TABULAR_T_GRAIN("T-GRAIN", "Tabular T-Grain Platelets"),
+  CUBIC_CLASSIC("CUBIC", "Classic 3D Cubic Silver"),
+  CORE_SHELL_DELTA("DELTA", "Delta Core-Shell Tabular");
+
+  fun resolve(stock: FilmStock): CrystalType = when (this) {
+    STOCK_DEFAULT -> stock.crystalType
+    TABULAR_T_GRAIN -> CrystalType.TABULAR_T_GRAIN
+    CUBIC_CLASSIC -> CrystalType.CUBIC_CLASSIC
+    CORE_SHELL_DELTA -> CrystalType.CORE_SHELL_DELTA
+  }
+}
+
+@Serializable
 enum class FilmAspectRatio(
   val label: String,
   val shortLabel: String,
@@ -95,6 +121,8 @@ internal data class FilmStockDto(
   val description: String,
   val isMonochrome: Boolean,
   val tungstenBalanced: Boolean = false,
+  val crystalType: CrystalType = CrystalType.TABULAR_T_GRAIN,
+  val bleachedDyeCloud: Boolean = true,
   val accentHex: String,
   val tungstenKelvin: Float,
   val halationThreshold: Float,
@@ -136,6 +164,8 @@ internal data class FilmStockDto(
       description = description,
       isMonochrome = isMonochrome,
       tungstenBalanced = tungstenBalanced,
+      crystalType = crystalType,
+      bleachedDyeCloud = bleachedDyeCloud,
       accentHex = parsedColor,
       tungstenKelvin = tungstenKelvin,
       halationThreshold = halationThreshold,
@@ -182,6 +212,8 @@ data class FilmStock(
   val description: String,
   val isMonochrome: Boolean,
   val tungstenBalanced: Boolean,
+  val crystalType: CrystalType,
+  val bleachedDyeCloud: Boolean,
   val accentHex: Long,
   val tungstenKelvin: Float,
   val halationThreshold: Float,
@@ -294,6 +326,7 @@ data class DevelopSettings(
   val filmFormat: FilmFormat = FilmFormat.FULL_FRAME_35MM,
   val aspectRatio: FilmAspectRatio = FilmAspectRatio.NATIVE,
   val swapAspectOrientation: Boolean = false,
+  val crystalOverride: CrystalTypeOverride = CrystalTypeOverride.STOCK_DEFAULT,
   val scanDensity: Float = 0.0f,
   val scanContrast: Float = 1.0f,
   val scanWarmth: Float = 0.0f,

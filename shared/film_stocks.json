@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "defaultStockId": "LIMINAL_640T",
   "macosDefaultStockId": "KODAK_PORTRA_400",
   "stocks": [
@@ -10,8 +10,8 @@
       "category": "CINEMA",
       "process": "ECN2_PRINT",
       "isoRating": 640,
-      "datasheetRef": "Vision3 500T H-1-5219 · RMS 9.5",
-      "balanceLabel": "3200K TUNGSTEN · NO REMJET · ECN-2",
+      "datasheetRef": "Vision3 500T H-1-5219 \u00b7 RMS 9.5",
+      "balanceLabel": "3200K TUNGSTEN \u00b7 NO REMJET \u00b7 ECN-2",
       "description": "Tungsten-balanced cinema color negative without remjet backing. Iconic crimson halation around specular highlights, DLT fine shadow grain, and cool teal shadows.",
       "isMonochrome": false,
       "tungstenBalanced": true,
@@ -32,14 +32,60 @@
       "saturationBoost": 1.08,
       "adjacencyStrength": 0.26,
       "baseFloor": 0.0038,
-      "spectralMatrix": [0.92, 0.08, 0.01, 0.03, 0.96, 0.05, 0.0, 0.06, 1.14],
-      "scannerMatrix": [1.12, -0.07, -0.03, -0.04, 1.06, -0.01, -0.03, 0.05, 0.97],
-      "channelToe": [0.92, 1.0, 1.12],
-      "channelGamma": [1.03, 1.0, 0.96],
-      "monochromeWeights": [0.3, 0.59, 0.11],
-      "monochromePaperTone": [1.0, 1.0, 1.0],
-      "shadowTintRgb": [-0.0015, 0.0022, 0.0052],
-      "highlightTintRgb": [0.0, 0.0, 0.0]
+      "spectralMatrix": [
+        0.92,
+        0.08,
+        0.01,
+        0.03,
+        0.96,
+        0.05,
+        0.0,
+        0.06,
+        1.14
+      ],
+      "scannerMatrix": [
+        1.12,
+        -0.07,
+        -0.03,
+        -0.04,
+        1.06,
+        -0.01,
+        -0.03,
+        0.05,
+        0.97
+      ],
+      "channelToe": [
+        0.92,
+        1.0,
+        1.12
+      ],
+      "channelGamma": [
+        1.03,
+        1.0,
+        0.96
+      ],
+      "monochromeWeights": [
+        0.3,
+        0.59,
+        0.11
+      ],
+      "monochromePaperTone": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "shadowTintRgb": [
+        -0.0015,
+        0.0022,
+        0.0052
+      ],
+      "highlightTintRgb": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "crystalType": "TABULAR_T_GRAIN",
+      "bleachedDyeCloud": true
     },
     {
       "id": "IMPOSSIBLE_640T",
@@ -48,8 +94,8 @@
       "category": "CINEMA",
       "process": "ECN2_PRINT",
       "isoRating": 640,
-      "datasheetRef": "Vision3 500T Pushed +1.5 · RMS 13",
-      "balanceLabel": "3200K PUSHED +1.5 · HIGH HALATION",
+      "datasheetRef": "Vision3 500T Pushed +1.5 \u00b7 RMS 13",
+      "balanceLabel": "3200K PUSHED +1.5 \u00b7 HIGH HALATION",
       "description": "Pushed experimental tungsten cinema stock with heightened crimson-amber halation, punchier shadows, electric cyan highlights, and expressive silver grain.",
       "isMonochrome": false,
       "tungstenBalanced": true,
@@ -61,7 +107,7 @@
       "grainScale": 1.24,
       "grainClumping": 0.54,
       "shadowGrainSuppression": 0.15,
-      "dirCouplerStrength": 0.30,
+      "dirCouplerStrength": 0.3,
       "mtfBlurSigma": 0.72,
       "negGamma": 0.72,
       "paperGamma": 2.04,
@@ -70,14 +116,60 @@
       "saturationBoost": 1.18,
       "adjacencyStrength": 0.3,
       "baseFloor": 0.003,
-      "spectralMatrix": [0.95, 0.06, -0.02, 0.02, 0.94, 0.08, -0.01, 0.08, 1.24],
-      "scannerMatrix": [1.2, -0.11, -0.04, -0.06, 1.08, 0.02, -0.05, 0.08, 1.02],
-      "channelToe": [0.88, 1.0, 1.16],
-      "channelGamma": [1.06, 1.0, 0.94],
-      "monochromeWeights": [0.3, 0.59, 0.11],
-      "monochromePaperTone": [1.0, 1.0, 1.0],
-      "shadowTintRgb": [-0.002, 0.0034, 0.0075],
-      "highlightTintRgb": [0.018, 0.0, 0.0]
+      "spectralMatrix": [
+        0.95,
+        0.06,
+        -0.02,
+        0.02,
+        0.94,
+        0.08,
+        -0.01,
+        0.08,
+        1.24
+      ],
+      "scannerMatrix": [
+        1.2,
+        -0.11,
+        -0.04,
+        -0.06,
+        1.08,
+        0.02,
+        -0.05,
+        0.08,
+        1.02
+      ],
+      "channelToe": [
+        0.88,
+        1.0,
+        1.16
+      ],
+      "channelGamma": [
+        1.06,
+        1.0,
+        0.94
+      ],
+      "monochromeWeights": [
+        0.3,
+        0.59,
+        0.11
+      ],
+      "monochromePaperTone": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "shadowTintRgb": [
+        -0.002,
+        0.0034,
+        0.0075
+      ],
+      "highlightTintRgb": [
+        0.018,
+        0.0,
+        0.0
+      ],
+      "crystalType": "TABULAR_T_GRAIN",
+      "bleachedDyeCloud": true
     },
     {
       "id": "KODAK_VISION3_250D",
@@ -86,8 +178,8 @@
       "category": "CINEMA",
       "process": "ECN2_PRINT",
       "isoRating": 250,
-      "datasheetRef": "Kodak H-1-5207 · ECN-2 · 5500K Daylight",
-      "balanceLabel": "5500K DAYLIGHT CINEMA · ECN-2 · DLT",
+      "datasheetRef": "Kodak H-1-5207 \u00b7 ECN-2 \u00b7 5500K Daylight",
+      "balanceLabel": "5500K DAYLIGHT CINEMA \u00b7 ECN-2 \u00b7 DLT",
       "description": "Hollywood's gold-standard daylight motion picture negative. Enormous +5-stop highlight roll-off, ultra-clean DLT shadows, warm natural skin tones, and subtle optical bloom.",
       "isMonochrome": false,
       "tungstenBalanced": false,
@@ -108,14 +200,60 @@
       "saturationBoost": 1.04,
       "adjacencyStrength": 0.24,
       "baseFloor": 0.004,
-      "spectralMatrix": [1.03, 0.04, -0.02, 0.01, 0.99, 0.02, -0.01, 0.03, 0.98],
-      "scannerMatrix": [1.08, -0.03, -0.02, -0.02, 1.03, 0.0, -0.02, 0.03, 0.98],
-      "channelToe": [0.95, 1.0, 1.05],
-      "channelGamma": [1.01, 1.0, 0.98],
-      "monochromeWeights": [0.3, 0.59, 0.11],
-      "monochromePaperTone": [1.0, 1.0, 1.0],
-      "shadowTintRgb": [-0.0006, 0.0014, 0.0022],
-      "highlightTintRgb": [0.018, 0.01, -0.012]
+      "spectralMatrix": [
+        1.03,
+        0.04,
+        -0.02,
+        0.01,
+        0.99,
+        0.02,
+        -0.01,
+        0.03,
+        0.98
+      ],
+      "scannerMatrix": [
+        1.08,
+        -0.03,
+        -0.02,
+        -0.02,
+        1.03,
+        0.0,
+        -0.02,
+        0.03,
+        0.98
+      ],
+      "channelToe": [
+        0.95,
+        1.0,
+        1.05
+      ],
+      "channelGamma": [
+        1.01,
+        1.0,
+        0.98
+      ],
+      "monochromeWeights": [
+        0.3,
+        0.59,
+        0.11
+      ],
+      "monochromePaperTone": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "shadowTintRgb": [
+        -0.0006,
+        0.0014,
+        0.0022
+      ],
+      "highlightTintRgb": [
+        0.018,
+        0.01,
+        -0.012
+      ],
+      "crystalType": "TABULAR_T_GRAIN",
+      "bleachedDyeCloud": true
     },
     {
       "id": "KODAK_PORTRA_400",
@@ -124,8 +262,8 @@
       "category": "COLOR_NEGATIVE",
       "process": "C41_RA4_PRINT",
       "isoRating": 400,
-      "datasheetRef": "Kodak E-4050 · PGI 46 · Endura RA-4",
-      "balanceLabel": "5500K DAYLIGHT · FINE T-GRAIN · RA-4",
+      "datasheetRef": "Kodak E-4050 \u00b7 PGI 46 \u00b7 Endura RA-4",
+      "balanceLabel": "5500K DAYLIGHT \u00b7 FINE T-GRAIN \u00b7 RA-4",
       "description": "Calibrated from Kodak E-4050 onto Endura RA-4 paper. Ultra-fine T-grain, rich natural blacks, enormous +4-stop pastel highlight latitude, golden-peach skin tones, and refined sage greens.",
       "isMonochrome": false,
       "tungstenBalanced": false,
@@ -146,14 +284,60 @@
       "saturationBoost": 0.96,
       "adjacencyStrength": 0.2,
       "baseFloor": 0.0042,
-      "spectralMatrix": [1.04, 0.05, -0.02, 0.02, 0.97, 0.03, -0.01, 0.04, 0.94],
-      "scannerMatrix": [1.05, 0.02, -0.02, 0.01, 0.99, 0.01, -0.01, 0.04, 0.95],
-      "channelToe": [0.96, 1.0, 1.06],
-      "channelGamma": [0.98, 1.0, 0.96],
-      "monochromeWeights": [0.3, 0.59, 0.11],
-      "monochromePaperTone": [1.0, 1.0, 1.0],
-      "shadowTintRgb": [0.0026, 0.002, 0.0012],
-      "highlightTintRgb": [0.028, 0.015, -0.018]
+      "spectralMatrix": [
+        1.04,
+        0.05,
+        -0.02,
+        0.02,
+        0.97,
+        0.03,
+        -0.01,
+        0.04,
+        0.94
+      ],
+      "scannerMatrix": [
+        1.05,
+        0.02,
+        -0.02,
+        0.01,
+        0.99,
+        0.01,
+        -0.01,
+        0.04,
+        0.95
+      ],
+      "channelToe": [
+        0.96,
+        1.0,
+        1.06
+      ],
+      "channelGamma": [
+        0.98,
+        1.0,
+        0.96
+      ],
+      "monochromeWeights": [
+        0.3,
+        0.59,
+        0.11
+      ],
+      "monochromePaperTone": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "shadowTintRgb": [
+        0.0026,
+        0.002,
+        0.0012
+      ],
+      "highlightTintRgb": [
+        0.028,
+        0.015,
+        -0.018
+      ],
+      "crystalType": "TABULAR_T_GRAIN",
+      "bleachedDyeCloud": true
     },
     {
       "id": "KODAK_EKTAR_100",
@@ -162,21 +346,21 @@
       "category": "COLOR_NEGATIVE",
       "process": "C41_RA4_PRINT",
       "isoRating": 100,
-      "datasheetRef": "Kodak E-4046 · PGI 25 · Ultra-Fine C-41",
-      "balanceLabel": "5500K DAYLIGHT · PGI 25 · VIVID LANDSCAPE",
+      "datasheetRef": "Kodak E-4046 \u00b7 PGI 25 \u00b7 Ultra-Fine C-41",
+      "balanceLabel": "5500K DAYLIGHT \u00b7 PGI 25 \u00b7 VIVID LANDSCAPE",
       "description": "The world's finest-grain color negative film (PGI 25). High-acutance micro-detail, vibrant scarlet reds, deep cobalt skies, and punchy commercial RA-4 contrast.",
       "isMonochrome": false,
       "tungstenBalanced": false,
       "accentHex": "#E85642",
       "tungstenKelvin": 5500.0,
       "halationThreshold": 1.48,
-      "halationIntensity": 0.10,
+      "halationIntensity": 0.1,
       "halationSpreadFraction": 0.007,
-      "grainScale": 0.40,
+      "grainScale": 0.4,
       "grainClumping": 0.14,
       "shadowGrainSuppression": 0.48,
       "dirCouplerStrength": 0.34,
-      "mtfBlurSigma": 0.30,
+      "mtfBlurSigma": 0.3,
       "negGamma": 0.67,
       "paperGamma": 2.12,
       "toeStrength": 0.27,
@@ -184,14 +368,60 @@
       "saturationBoost": 1.24,
       "adjacencyStrength": 0.34,
       "baseFloor": 0.003,
-      "spectralMatrix": [1.10, -0.02, -0.02, -0.02, 1.04, 0.01, -0.01, -0.02, 1.08],
-      "scannerMatrix": [1.16, -0.06, -0.02, -0.04, 1.08, -0.02, -0.02, -0.04, 1.12],
-      "channelToe": [0.94, 1.0, 1.02],
-      "channelGamma": [1.05, 1.01, 1.02],
-      "monochromeWeights": [0.3, 0.59, 0.11],
-      "monochromePaperTone": [1.0, 1.0, 1.0],
-      "shadowTintRgb": [-0.001, 0.0005, 0.002],
-      "highlightTintRgb": [0.022, 0.004, -0.01]
+      "spectralMatrix": [
+        1.1,
+        -0.02,
+        -0.02,
+        -0.02,
+        1.04,
+        0.01,
+        -0.01,
+        -0.02,
+        1.08
+      ],
+      "scannerMatrix": [
+        1.16,
+        -0.06,
+        -0.02,
+        -0.04,
+        1.08,
+        -0.02,
+        -0.02,
+        -0.04,
+        1.12
+      ],
+      "channelToe": [
+        0.94,
+        1.0,
+        1.02
+      ],
+      "channelGamma": [
+        1.05,
+        1.01,
+        1.02
+      ],
+      "monochromeWeights": [
+        0.3,
+        0.59,
+        0.11
+      ],
+      "monochromePaperTone": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "shadowTintRgb": [
+        -0.001,
+        0.0005,
+        0.002
+      ],
+      "highlightTintRgb": [
+        0.022,
+        0.004,
+        -0.01
+      ],
+      "crystalType": "TABULAR_T_GRAIN",
+      "bleachedDyeCloud": true
     },
     {
       "id": "KODAK_GOLD_200",
@@ -200,8 +430,8 @@
       "category": "COLOR_NEGATIVE",
       "process": "C41_RA4_PRINT",
       "isoRating": 200,
-      "datasheetRef": "Kodak E-7022 · PGI 44 · RA-4",
-      "balanceLabel": "5500K DAYLIGHT · WARM GOLDEN NEGATIVE",
+      "datasheetRef": "Kodak E-7022 \u00b7 PGI 44 \u00b7 RA-4",
+      "balanceLabel": "5500K DAYLIGHT \u00b7 WARM GOLDEN NEGATIVE",
       "description": "Beloved sunlit consumer negative with rich honey-amber midtones, saturated warm yellows and reds, crisp RA-4 shadows, and nostalgic medium grain.",
       "isMonochrome": false,
       "tungstenBalanced": false,
@@ -222,14 +452,60 @@
       "saturationBoost": 1.15,
       "adjacencyStrength": 0.24,
       "baseFloor": 0.0036,
-      "spectralMatrix": [1.08, 0.07, -0.04, 0.04, 0.98, -0.01, -0.03, 0.03, 0.9],
-      "scannerMatrix": [1.12, 0.02, -0.05, 0.02, 1.03, -0.03, -0.04, 0.02, 0.94],
-      "channelToe": [0.9, 0.98, 1.14],
-      "channelGamma": [1.04, 1.01, 0.93],
-      "monochromeWeights": [0.3, 0.59, 0.11],
-      "monochromePaperTone": [1.0, 1.0, 1.0],
-      "shadowTintRgb": [0.0022, 0.0014, -0.0008],
-      "highlightTintRgb": [0.038, 0.02, -0.03]
+      "spectralMatrix": [
+        1.08,
+        0.07,
+        -0.04,
+        0.04,
+        0.98,
+        -0.01,
+        -0.03,
+        0.03,
+        0.9
+      ],
+      "scannerMatrix": [
+        1.12,
+        0.02,
+        -0.05,
+        0.02,
+        1.03,
+        -0.03,
+        -0.04,
+        0.02,
+        0.94
+      ],
+      "channelToe": [
+        0.9,
+        0.98,
+        1.14
+      ],
+      "channelGamma": [
+        1.04,
+        1.01,
+        0.93
+      ],
+      "monochromeWeights": [
+        0.3,
+        0.59,
+        0.11
+      ],
+      "monochromePaperTone": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "shadowTintRgb": [
+        0.0022,
+        0.0014,
+        -0.0008
+      ],
+      "highlightTintRgb": [
+        0.038,
+        0.02,
+        -0.03
+      ],
+      "crystalType": "CUBIC_CLASSIC",
+      "bleachedDyeCloud": true
     },
     {
       "id": "FUJI_PRO_400H",
@@ -238,9 +514,9 @@
       "category": "COLOR_NEGATIVE",
       "process": "C41_RA4_PRINT",
       "isoRating": 400,
-      "datasheetRef": "Fuji AF3-070E · 4th Cyan Layer · Frontier",
-      "balanceLabel": "5500K DAYLIGHT · AIRY PASTEL · 4TH LAYER",
-      "description": "Cult wedding & portrait negative with Fujifilm's 4th cyan-sensitive layer—luminous alabaster skin tones, ethereal pastel seafoam greens, airy overexposure latitude, and fine grain.",
+      "datasheetRef": "Fuji AF3-070E \u00b7 4th Cyan Layer \u00b7 Frontier",
+      "balanceLabel": "5500K DAYLIGHT \u00b7 AIRY PASTEL \u00b7 4TH LAYER",
+      "description": "Cult wedding & portrait negative with Fujifilm's 4th cyan-sensitive layer\u2014luminous alabaster skin tones, ethereal pastel seafoam greens, airy overexposure latitude, and fine grain.",
       "isMonochrome": false,
       "tungstenBalanced": false,
       "accentHex": "#6FC7B8",
@@ -251,7 +527,7 @@
       "grainScale": 0.66,
       "grainClumping": 0.24,
       "shadowGrainSuppression": 0.36,
-      "dirCouplerStrength": 0.20,
+      "dirCouplerStrength": 0.2,
       "mtfBlurSigma": 0.45,
       "negGamma": 0.56,
       "paperGamma": 1.96,
@@ -260,14 +536,60 @@
       "saturationBoost": 0.94,
       "adjacencyStrength": 0.22,
       "baseFloor": 0.0046,
-      "spectralMatrix": [0.99, 0.02, 0.02, 0.0, 1.04, 0.04, 0.01, 0.05, 1.02],
-      "scannerMatrix": [1.02, -0.01, 0.01, -0.01, 1.04, 0.01, 0.0, 0.04, 1.01],
-      "channelToe": [1.02, 0.95, 1.03],
-      "channelGamma": [0.97, 1.02, 0.99],
-      "monochromeWeights": [0.3, 0.59, 0.11],
-      "monochromePaperTone": [1.0, 1.0, 1.0],
-      "shadowTintRgb": [-0.0008, 0.0024, 0.0022],
-      "highlightTintRgb": [-0.006, 0.016, 0.018]
+      "spectralMatrix": [
+        0.99,
+        0.02,
+        0.02,
+        0.0,
+        1.04,
+        0.04,
+        0.01,
+        0.05,
+        1.02
+      ],
+      "scannerMatrix": [
+        1.02,
+        -0.01,
+        0.01,
+        -0.01,
+        1.04,
+        0.01,
+        0.0,
+        0.04,
+        1.01
+      ],
+      "channelToe": [
+        1.02,
+        0.95,
+        1.03
+      ],
+      "channelGamma": [
+        0.97,
+        1.02,
+        0.99
+      ],
+      "monochromeWeights": [
+        0.3,
+        0.59,
+        0.11
+      ],
+      "monochromePaperTone": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "shadowTintRgb": [
+        -0.0008,
+        0.0024,
+        0.0022
+      ],
+      "highlightTintRgb": [
+        -0.006,
+        0.016,
+        0.018
+      ],
+      "crystalType": "TABULAR_T_GRAIN",
+      "bleachedDyeCloud": true
     },
     {
       "id": "FUJI_SUPERIA_400",
@@ -276,9 +598,9 @@
       "category": "COLOR_NEGATIVE",
       "process": "C41_RA4_PRINT",
       "isoRating": 400,
-      "datasheetRef": "Fuji AF3-067E · 4th Color Layer · Frontier",
-      "balanceLabel": "5500K DAYLIGHT · 4TH CYAN-GREEN LAYER",
-      "description": "Cult street negative featuring Fujifilm's 4th cyan-green layer—lush emerald foliage, subtle cool-mint shadow depth, punchy reds, and lively medium grain.",
+      "datasheetRef": "Fuji AF3-067E \u00b7 4th Color Layer \u00b7 Frontier",
+      "balanceLabel": "5500K DAYLIGHT \u00b7 4TH CYAN-GREEN LAYER",
+      "description": "Cult street negative featuring Fujifilm's 4th cyan-green layer\u2014lush emerald foliage, subtle cool-mint shadow depth, punchy reds, and lively medium grain.",
       "isMonochrome": false,
       "tungstenBalanced": false,
       "accentHex": "#4BB583",
@@ -298,14 +620,60 @@
       "saturationBoost": 1.12,
       "adjacencyStrength": 0.28,
       "baseFloor": 0.0034,
-      "spectralMatrix": [1.02, -0.02, 0.03, -0.02, 1.07, 0.04, 0.01, 0.04, 1.02],
-      "scannerMatrix": [1.08, -0.04, 0.02, -0.03, 1.09, -0.01, 0.01, 0.03, 1.01],
-      "channelToe": [1.06, 0.92, 1.04],
-      "channelGamma": [1.01, 1.04, 0.98],
-      "monochromeWeights": [0.3, 0.59, 0.11],
-      "monochromePaperTone": [1.0, 1.0, 1.0],
-      "shadowTintRgb": [-0.0014, 0.0036, 0.0024],
-      "highlightTintRgb": [0.016, 0.0, -0.01]
+      "spectralMatrix": [
+        1.02,
+        -0.02,
+        0.03,
+        -0.02,
+        1.07,
+        0.04,
+        0.01,
+        0.04,
+        1.02
+      ],
+      "scannerMatrix": [
+        1.08,
+        -0.04,
+        0.02,
+        -0.03,
+        1.09,
+        -0.01,
+        0.01,
+        0.03,
+        1.01
+      ],
+      "channelToe": [
+        1.06,
+        0.92,
+        1.04
+      ],
+      "channelGamma": [
+        1.01,
+        1.04,
+        0.98
+      ],
+      "monochromeWeights": [
+        0.3,
+        0.59,
+        0.11
+      ],
+      "monochromePaperTone": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "shadowTintRgb": [
+        -0.0014,
+        0.0036,
+        0.0024
+      ],
+      "highlightTintRgb": [
+        0.016,
+        0.0,
+        -0.01
+      ],
+      "crystalType": "TABULAR_T_GRAIN",
+      "bleachedDyeCloud": true
     },
     {
       "id": "FUJI_VELVIA_50",
@@ -314,8 +682,8 @@
       "category": "SLIDE_E6",
       "process": "E6_SLIDE",
       "isoRating": 50,
-      "datasheetRef": "Fuji AF3-096E · RMS 9 · 160 lp/mm",
-      "balanceLabel": "5500K E-6 SLIDE · HYPER CHROMA",
+      "datasheetRef": "Fuji AF3-096E \u00b7 RMS 9 \u00b7 160 lp/mm",
+      "balanceLabel": "5500K E-6 SLIDE \u00b7 HYPER CHROMA",
       "description": "Iconic landscape reversal film calibrated from AF3-096E. Razor-fine RMS 9 micro-grain, steep E-6 S-curve, deep velvety D-max blacks, jewel emeralds, and rich magenta sunsets.",
       "isMonochrome": false,
       "tungstenBalanced": false,
@@ -336,14 +704,60 @@
       "saturationBoost": 1.28,
       "adjacencyStrength": 0.36,
       "baseFloor": 0.002,
-      "spectralMatrix": [1.14, -0.08, 0.05, -0.06, 1.13, -0.02, 0.04, -0.05, 1.1],
-      "scannerMatrix": [1.24, -0.14, 0.03, -0.09, 1.2, -0.06, 0.02, -0.08, 1.16],
-      "channelToe": [0.98, 0.96, 1.04],
-      "channelGamma": [1.05, 1.04, 1.02],
-      "monochromeWeights": [0.3, 0.59, 0.11],
-      "monochromePaperTone": [1.0, 1.0, 1.0],
-      "shadowTintRgb": [-0.0008, 0.0, 0.0014],
-      "highlightTintRgb": [0.026, -0.01, 0.014]
+      "spectralMatrix": [
+        1.14,
+        -0.08,
+        0.05,
+        -0.06,
+        1.13,
+        -0.02,
+        0.04,
+        -0.05,
+        1.1
+      ],
+      "scannerMatrix": [
+        1.24,
+        -0.14,
+        0.03,
+        -0.09,
+        1.2,
+        -0.06,
+        0.02,
+        -0.08,
+        1.16
+      ],
+      "channelToe": [
+        0.98,
+        0.96,
+        1.04
+      ],
+      "channelGamma": [
+        1.05,
+        1.04,
+        1.02
+      ],
+      "monochromeWeights": [
+        0.3,
+        0.59,
+        0.11
+      ],
+      "monochromePaperTone": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "shadowTintRgb": [
+        -0.0008,
+        0.0,
+        0.0014
+      ],
+      "highlightTintRgb": [
+        0.026,
+        -0.01,
+        0.014
+      ],
+      "crystalType": "TABULAR_T_GRAIN",
+      "bleachedDyeCloud": true
     },
     {
       "id": "KODAK_EKTACHROME_E100",
@@ -352,8 +766,8 @@
       "category": "SLIDE_E6",
       "process": "E6_SLIDE",
       "isoRating": 100,
-      "datasheetRef": "Kodak E-4000 · RMS 8 · E-6 Slide",
-      "balanceLabel": "5500K E-6 SLIDE · CRISP NEUTRAL",
+      "datasheetRef": "Kodak E-4000 \u00b7 RMS 8 \u00b7 E-6 Slide",
+      "balanceLabel": "5500K E-6 SLIDE \u00b7 CRISP NEUTRAL",
       "description": "Modern daylight transparency film with virtually grainless RMS 8 detail, cool azure skies, clean neutral whites, and crisp cinematic slide contrast.",
       "isMonochrome": false,
       "tungstenBalanced": false,
@@ -365,7 +779,7 @@
       "grainScale": 0.42,
       "grainClumping": 0.15,
       "shadowGrainSuppression": 0.48,
-      "dirCouplerStrength": 0.30,
+      "dirCouplerStrength": 0.3,
       "mtfBlurSigma": 0.28,
       "negGamma": 1.22,
       "paperGamma": 1.0,
@@ -374,14 +788,60 @@
       "saturationBoost": 1.18,
       "adjacencyStrength": 0.32,
       "baseFloor": 0.0024,
-      "spectralMatrix": [1.04, -0.02, 0.0, -0.01, 1.02, 0.01, 0.0, 0.02, 1.08],
-      "scannerMatrix": [1.1, -0.05, -0.01, -0.02, 1.06, -0.02, -0.02, 0.02, 1.09],
-      "channelToe": [1.02, 1.0, 0.96],
-      "channelGamma": [1.01, 1.0, 1.04],
-      "monochromeWeights": [0.3, 0.59, 0.11],
-      "monochromePaperTone": [1.0, 1.0, 1.0],
-      "shadowTintRgb": [-0.001, 0.0004, 0.0028],
-      "highlightTintRgb": [0.0, 0.0, 0.01]
+      "spectralMatrix": [
+        1.04,
+        -0.02,
+        0.0,
+        -0.01,
+        1.02,
+        0.01,
+        0.0,
+        0.02,
+        1.08
+      ],
+      "scannerMatrix": [
+        1.1,
+        -0.05,
+        -0.01,
+        -0.02,
+        1.06,
+        -0.02,
+        -0.02,
+        0.02,
+        1.09
+      ],
+      "channelToe": [
+        1.02,
+        1.0,
+        0.96
+      ],
+      "channelGamma": [
+        1.01,
+        1.0,
+        1.04
+      ],
+      "monochromeWeights": [
+        0.3,
+        0.59,
+        0.11
+      ],
+      "monochromePaperTone": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "shadowTintRgb": [
+        -0.001,
+        0.0004,
+        0.0028
+      ],
+      "highlightTintRgb": [
+        0.0,
+        0.0,
+        0.01
+      ],
+      "crystalType": "TABULAR_T_GRAIN",
+      "bleachedDyeCloud": true
     },
     {
       "id": "KODAK_DOUBLE_X_5222",
@@ -390,8 +850,8 @@
       "category": "BLACK_WHITE",
       "process": "BW_SILVER_PRINT",
       "isoRating": 250,
-      "datasheetRef": "Kodak H-1-5222 · D-96 Cinema B&W · RMS 14",
-      "balanceLabel": "ISO 250 CINEMA B&W · CRISP SILVER",
+      "datasheetRef": "Kodak H-1-5222 \u00b7 D-96 Cinema B&W \u00b7 RMS 14",
+      "balanceLabel": "ISO 250 CINEMA B&W \u00b7 CRISP SILVER",
       "description": "Legendary 35mm Hollywood monochrome motion picture stock (Oppenheimer, Casino Royale). Crisp silvery midtones, rich dramatic blacks, refined grain, and strong micro-acutance.",
       "isMonochrome": true,
       "tungstenBalanced": false,
@@ -407,19 +867,65 @@
       "mtfBlurSigma": 0.42,
       "negGamma": 0.64,
       "paperGamma": 2.16,
-      "toeStrength": 0.30,
+      "toeStrength": 0.3,
       "shoulderStrength": 0.96,
       "saturationBoost": 0.0,
-      "adjacencyStrength": 0.50,
+      "adjacencyStrength": 0.5,
       "baseFloor": 0.0028,
-      "spectralMatrix": [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0],
-      "scannerMatrix": [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0],
-      "channelToe": [1.0, 1.0, 1.0],
-      "channelGamma": [1.0, 1.0, 1.0],
-      "monochromeWeights": [0.34, 0.54, 0.12],
-      "monochromePaperTone": [0.996, 1.000, 1.008],
-      "shadowTintRgb": [0.0, 0.0, 0.0],
-      "highlightTintRgb": [0.0, 0.0, 0.0]
+      "spectralMatrix": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scannerMatrix": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "channelToe": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "channelGamma": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "monochromeWeights": [
+        0.34,
+        0.54,
+        0.12
+      ],
+      "monochromePaperTone": [
+        0.996,
+        1.0,
+        1.008
+      ],
+      "shadowTintRgb": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "highlightTintRgb": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "crystalType": "CUBIC_CLASSIC",
+      "bleachedDyeCloud": false
     },
     {
       "id": "KODAK_TRIX_400",
@@ -428,8 +934,8 @@
       "category": "BLACK_WHITE",
       "process": "BW_SILVER_PRINT",
       "isoRating": 400,
-      "datasheetRef": "Kodak F-4017 · D-76 CI 0.56 · RMS 17",
-      "balanceLabel": "PANCHROMATIC · CUBIC GRAIN · GRADE 3",
+      "datasheetRef": "Kodak F-4017 \u00b7 D-76 CI 0.56 \u00b7 RMS 17",
+      "balanceLabel": "PANCHROMATIC \u00b7 CUBIC GRAIN \u00b7 GRADE 3",
       "description": "The photojournalism legend calibrated from Kodak F-4017 (D-76 1:1). Gritty RMS 17 cubic grain, long-toe punchy blacks, luminous highlights, fierce edge acutance, and warm fiber tone.",
       "isMonochrome": true,
       "tungstenBalanced": false,
@@ -450,14 +956,60 @@
       "saturationBoost": 0.0,
       "adjacencyStrength": 0.56,
       "baseFloor": 0.003,
-      "spectralMatrix": [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0],
-      "scannerMatrix": [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0],
-      "channelToe": [1.0, 1.0, 1.0],
-      "channelGamma": [1.0, 1.0, 1.0],
-      "monochromeWeights": [0.38, 0.51, 0.11],
-      "monochromePaperTone": [1.018, 1.0, 0.962],
-      "shadowTintRgb": [0.0, 0.0, 0.0],
-      "highlightTintRgb": [0.0, 0.0, 0.0]
+      "spectralMatrix": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scannerMatrix": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "channelToe": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "channelGamma": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "monochromeWeights": [
+        0.38,
+        0.51,
+        0.11
+      ],
+      "monochromePaperTone": [
+        1.018,
+        1.0,
+        0.962
+      ],
+      "shadowTintRgb": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "highlightTintRgb": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "crystalType": "CUBIC_CLASSIC",
+      "bleachedDyeCloud": false
     },
     {
       "id": "ILFORD_HP5_400",
@@ -466,9 +1018,9 @@
       "category": "BLACK_WHITE",
       "process": "BW_SILVER_PRINT",
       "isoRating": 400,
-      "datasheetRef": "Ilford HP5+ · ID-11 G-bar 0.62 · RMS 16",
-      "balanceLabel": "PANCHROMATIC · WIDE LATITUDE · BARYTA",
-      "description": "Classic British documentary silver film calibrated onto Grade 2 baryta paper—deep neutral blacks, open shadow curl detail, creamy midtones, and timeless RMS 16 organic grain.",
+      "datasheetRef": "Ilford HP5+ \u00b7 ID-11 G-bar 0.62 \u00b7 RMS 16",
+      "balanceLabel": "PANCHROMATIC \u00b7 WIDE LATITUDE \u00b7 BARYTA",
+      "description": "Classic British documentary silver film calibrated onto Grade 2 baryta paper\u2014deep neutral blacks, open shadow curl detail, creamy midtones, and timeless RMS 16 organic grain.",
       "isMonochrome": true,
       "tungstenBalanced": false,
       "accentHex": "#AEBAC6",
@@ -488,14 +1040,60 @@
       "saturationBoost": 0.0,
       "adjacencyStrength": 0.36,
       "baseFloor": 0.004,
-      "spectralMatrix": [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0],
-      "scannerMatrix": [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0],
-      "channelToe": [1.0, 1.0, 1.0],
-      "channelGamma": [1.0, 1.0, 1.0],
-      "monochromeWeights": [0.31, 0.56, 0.13],
-      "monochromePaperTone": [1.006, 1.0, 0.99],
-      "shadowTintRgb": [0.0, 0.0, 0.0],
-      "highlightTintRgb": [0.0, 0.0, 0.0]
+      "spectralMatrix": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scannerMatrix": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "channelToe": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "channelGamma": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "monochromeWeights": [
+        0.31,
+        0.56,
+        0.13
+      ],
+      "monochromePaperTone": [
+        1.006,
+        1.0,
+        0.99
+      ],
+      "shadowTintRgb": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "highlightTintRgb": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "crystalType": "CUBIC_CLASSIC",
+      "bleachedDyeCloud": false
     },
     {
       "id": "TECHNOIR_BW",
@@ -504,8 +1102,8 @@
       "category": "BLACK_WHITE",
       "process": "BW_SILVER_PRINT",
       "isoRating": 800,
-      "datasheetRef": "High-Speed Cinema B&W · RMS 15 · Selenium",
-      "balanceLabel": "ISO 800 CINEMA · SELENIUM SILVER",
+      "datasheetRef": "High-Speed Cinema B&W \u00b7 RMS 15 \u00b7 Selenium",
+      "balanceLabel": "ISO 800 CINEMA \u00b7 SELENIUM SILVER",
       "description": "High-speed panchromatic cinema monochrome with tabular silver halide crystals, obsidian noir shadows, subtle specular bloom, and selenium-cooled silver highlights.",
       "isMonochrome": true,
       "tungstenBalanced": false,
@@ -526,14 +1124,60 @@
       "saturationBoost": 0.0,
       "adjacencyStrength": 0.48,
       "baseFloor": 0.0028,
-      "spectralMatrix": [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0],
-      "scannerMatrix": [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0],
-      "channelToe": [1.0, 1.0, 1.0],
-      "channelGamma": [1.0, 1.0, 1.0],
-      "monochromeWeights": [0.28, 0.56, 0.16],
-      "monochromePaperTone": [0.968, 0.994, 1.038],
-      "shadowTintRgb": [0.0, 0.0, 0.0],
-      "highlightTintRgb": [0.0, 0.0, 0.0]
+      "spectralMatrix": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scannerMatrix": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "channelToe": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "channelGamma": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "monochromeWeights": [
+        0.28,
+        0.56,
+        0.16
+      ],
+      "monochromePaperTone": [
+        0.968,
+        0.994,
+        1.038
+      ],
+      "shadowTintRgb": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "highlightTintRgb": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "crystalType": "TABULAR_T_GRAIN",
+      "bleachedDyeCloud": false
     },
     {
       "id": "ILFORD_DELTA_3200",
@@ -542,15 +1186,15 @@
       "category": "BLACK_WHITE",
       "process": "BW_SILVER_PRINT",
       "isoRating": 3200,
-      "datasheetRef": "Ilford Delta 3200 · Core-Shell · RMS 26",
-      "balanceLabel": "ISO 3200 NOCTURNAL · BOLD TABULAR GRAIN",
+      "datasheetRef": "Ilford Delta 3200 \u00b7 Core-Shell \u00b7 RMS 26",
+      "balanceLabel": "ISO 3200 NOCTURNAL \u00b7 BOLD TABULAR GRAIN",
       "description": "Ultra-fast nocturnal documentary monochrome with large core-shell silver crystals, expressive painterly golf-ball grain, open low-light toe, and atmospheric contrast.",
       "isMonochrome": true,
       "tungstenBalanced": false,
       "accentHex": "#8C939E",
       "tungstenKelvin": 4800.0,
       "halationThreshold": 0.95,
-      "halationIntensity": 0.30,
+      "halationIntensity": 0.3,
       "halationSpreadFraction": 0.012,
       "grainScale": 1.78,
       "grainClumping": 0.78,
@@ -560,18 +1204,64 @@
       "negGamma": 0.56,
       "paperGamma": 2.08,
       "toeStrength": 0.24,
-      "shoulderStrength": 1.10,
+      "shoulderStrength": 1.1,
       "saturationBoost": 0.0,
       "adjacencyStrength": 0.42,
       "baseFloor": 0.0044,
-      "spectralMatrix": [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0],
-      "scannerMatrix": [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0],
-      "channelToe": [1.0, 1.0, 1.0],
-      "channelGamma": [1.0, 1.0, 1.0],
-      "monochromeWeights": [0.33, 0.55, 0.12],
-      "monochromePaperTone": [1.008, 1.000, 0.986],
-      "shadowTintRgb": [0.0, 0.0, 0.0],
-      "highlightTintRgb": [0.0, 0.0, 0.0]
+      "spectralMatrix": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scannerMatrix": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "channelToe": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "channelGamma": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "monochromeWeights": [
+        0.33,
+        0.55,
+        0.12
+      ],
+      "monochromePaperTone": [
+        1.008,
+        1.0,
+        0.986
+      ],
+      "shadowTintRgb": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "highlightTintRgb": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "crystalType": "CORE_SHELL_DELTA",
+      "bleachedDyeCloud": false
     }
   ]
 }

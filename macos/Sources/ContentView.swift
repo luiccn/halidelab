@@ -499,7 +499,7 @@ struct ContentView: View {
               Text(vm.recipe.stock.name)
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundColor(DarkroomColors.cream)
-              Text(vm.recipe.stock.datasheetRef)
+              Text("\(vm.recipe.stock.datasheetRef) · \(vm.recipe.crystalOverride.resolve(for: vm.recipe.stock).shortLabel)")
                 .font(.system(size: 10, weight: .medium, design: .monospaced))
                 .foregroundColor(vm.recipe.stock.accentColor)
               Text(vm.recipe.stock.description)
@@ -515,9 +515,9 @@ struct ContentView: View {
 
           Divider().background(DarkroomColors.border)
 
-          // Film Format & Optical Lens Filters
+          // Film Format, Crystal Morphology & Optical Lens Filters
           VStack(alignment: .leading, spacing: 8) {
-            Text("OPTICAL FILTER & FORMAT")
+            Text("FORMAT · CRYSTAL · FILTER")
               .font(.system(size: 11, weight: .bold, design: .monospaced))
               .foregroundColor(DarkroomColors.amber)
 
@@ -528,6 +528,14 @@ struct ContentView: View {
             }
             .pickerStyle(.segmented)
             .onChange(of: vm.recipe.filmFormat) { _, _ in vm.scheduleDevelop(immediate: true) }
+
+            Picker("Crystal", selection: $vm.recipe.crystalOverride) {
+              ForEach(CrystalTypeOverride.allCases) { c in
+                Text(c.shortLabel).tag(c)
+              }
+            }
+            .pickerStyle(.segmented)
+            .onChange(of: vm.recipe.crystalOverride) { _, _ in vm.scheduleDevelop(immediate: true) }
 
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 5), count: 6), spacing: 5) {
               ForEach(OpticalFilter.allCases) { filt in
@@ -881,10 +889,15 @@ private struct MicroscopeStageView: View {
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(DarkroomColors.amber.opacity(0.6), lineWidth: 1.5))
 
         if let tel = vm.microTelemetry {
-          HStack(spacing: 16) {
-            Text(tel.zoneLabel).foregroundColor(DarkroomColors.cyan)
-            Text("AgX \(tel.densityPercent)%").foregroundColor(DarkroomColors.cream)
-            Text(String(format: "%.2f μm", tel.meanGrainMicrons)).foregroundColor(DarkroomColors.amber)
+          VStack(spacing: 4) {
+            HStack(spacing: 14) {
+              Text(tel.zoneLabel).foregroundColor(DarkroomColors.cyan)
+              Text("AgX \(tel.densityPercent)%").foregroundColor(DarkroomColors.cream)
+              Text(String(format: "%.2f μm", tel.meanGrainMicrons)).foregroundColor(DarkroomColors.amber)
+            }
+            Text(tel.crystalLabel)
+              .font(.system(size: 10, weight: .bold, design: .monospaced))
+              .foregroundColor(DarkroomColors.mist)
           }
           .font(.system(size: 11, weight: .semibold, design: .monospaced))
         }

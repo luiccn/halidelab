@@ -5,6 +5,7 @@ struct ParityRecipeJSON: Codable {
   let pushPullStops: Float
   let opticalFilter: OpticalFilter
   let filmFormat: FilmFormat
+  let crystalOverride: CrystalTypeOverride?
   let scanDensity: Float
   let scanContrast: Float
   let scanWarmth: Float
@@ -62,6 +63,7 @@ private let defaultRecipe = ParityRecipeJSON(
   pushPullStops: 0.0,
   opticalFilter: .none,
   filmFormat: .fullFrame35,
+  crystalOverride: .stockDefault,
   scanDensity: 0.0,
   scanContrast: 1.0,
   scanWarmth: 0.0,
@@ -82,7 +84,7 @@ private let canonicalVectors: [ParityVectorJSON] = [
     x: 77, y: 123, frameW: 1560, frameH: 1040,
     rawRgb: [0.14, 0.11, 0.09],
     recipe: ParityRecipeJSON(
-      exposureEv: 0.25, pushPullStops: 2.0, opticalFilter: .none, filmFormat: .halfFrame,
+      exposureEv: 0.25, pushPullStops: 2.0, opticalFilter: .none, filmFormat: .halfFrame, crystalOverride: .cubicClassic,
       scanDensity: -0.15, scanContrast: 1.12, scanWarmth: 0.25, scanTint: -0.15, grainIntensity: 1.15
     )
   ),
@@ -91,7 +93,7 @@ private let canonicalVectors: [ParityVectorJSON] = [
     x: 185, y: 241, frameW: 6240, frameH: 4160,
     rawRgb: [0.26, 0.28, 0.34],
     recipe: ParityRecipeJSON(
-      exposureEv: 0.0, pushPullStops: -0.5, opticalFilter: .warm85B, filmFormat: .mediumFormat67,
+      exposureEv: 0.0, pushPullStops: -0.5, opticalFilter: .warm85B, filmFormat: .mediumFormat67, crystalOverride: .tabularTGrain,
       scanDensity: 0.1, scanContrast: 1.0, scanWarmth: 0.0, scanTint: 0.0, grainIntensity: 1.0
     )
   ),
@@ -100,7 +102,7 @@ private let canonicalVectors: [ParityVectorJSON] = [
     x: 52, y: 99, frameW: 1560, frameH: 1040,
     rawRgb: [0.30, 0.22, 0.45],
     recipe: ParityRecipeJSON(
-      exposureEv: 0.4, pushPullStops: 1.0, opticalFilter: .red25, filmFormat: .fullFrame35,
+      exposureEv: 0.4, pushPullStops: 1.0, opticalFilter: .red25, filmFormat: .fullFrame35, crystalOverride: .coreShellDelta,
       scanDensity: 0.0, scanContrast: 1.08, scanWarmth: 0.0, scanTint: 0.0, grainIntensity: 1.0
     )
   ),
@@ -113,6 +115,7 @@ private func makeRecipe(stock: FilmStock, r: ParityRecipeJSON) -> DevelopRecipe 
     pushPullStops: r.pushPullStops,
     opticalFilter: r.opticalFilter,
     filmFormat: r.filmFormat,
+    crystalOverride: r.crystalOverride ?? .stockDefault,
     scanDensity: r.scanDensity,
     scanContrast: r.scanContrast,
     scanWarmth: r.scanWarmth,
@@ -185,10 +188,11 @@ struct ParityTestRunner {
     let fw = 16, fh = 16
     let hdrRaw = buildSyntheticHdrFrame(w: fw, h: fh)
     let fullSpecs: [(String, String, ParityRecipeJSON)] = [
-      ("cinema_halation_85b", "LIMINAL_640T", ParityRecipeJSON(exposureEv: 0, pushPullStops: 0, opticalFilter: .warm85B, filmFormat: .fullFrame35, scanDensity: 0, scanContrast: 1.0, scanWarmth: 0, scanTint: 0, grainIntensity: 1.0)),
-      ("portra_medium_format", "KODAK_PORTRA_400", ParityRecipeJSON(exposureEv: 0.2, pushPullStops: 0, opticalFilter: .none, filmFormat: .mediumFormat67, scanDensity: 0, scanContrast: 1.0, scanWarmth: 0, scanTint: 0, grainIntensity: 1.0)),
+      ("cinema_halation_85b", "LIMINAL_640T", ParityRecipeJSON(exposureEv: 0, pushPullStops: 0, opticalFilter: .warm85B, filmFormat: .fullFrame35, crystalOverride: .tabularTGrain, scanDensity: 0, scanContrast: 1.0, scanWarmth: 0, scanTint: 0, grainIntensity: 1.0)),
+      ("portra_medium_format", "KODAK_PORTRA_400", ParityRecipeJSON(exposureEv: 0.2, pushPullStops: 0, opticalFilter: .none, filmFormat: .mediumFormat67, crystalOverride: .stockDefault, scanDensity: 0, scanContrast: 1.0, scanWarmth: 0, scanTint: 0, grainIntensity: 1.0)),
       ("velvia_e6_dir", "FUJI_VELVIA_50", defaultRecipe),
-      ("trix_red25_push2", "KODAK_TRIX_400", ParityRecipeJSON(exposureEv: 0, pushPullStops: 2.0, opticalFilter: .red25, filmFormat: .halfFrame, scanDensity: 0, scanContrast: 1.05, scanWarmth: 0, scanTint: 0, grainIntensity: 1.0)),
+      ("trix_red25_push2", "KODAK_TRIX_400", ParityRecipeJSON(exposureEv: 0, pushPullStops: 2.0, opticalFilter: .red25, filmFormat: .halfFrame, crystalOverride: .cubicClassic, scanDensity: 0, scanContrast: 1.05, scanWarmth: 0, scanTint: 0, grainIntensity: 1.0)),
+      ("delta3200_coreshell", "ILFORD_DELTA_3200", ParityRecipeJSON(exposureEv: 0, pushPullStops: 0.5, opticalFilter: .none, filmFormat: .fullFrame35, crystalOverride: .coreShellDelta, scanDensity: 0, scanContrast: 1.0, scanWarmth: 0, scanTint: 0, grainIntensity: 1.0)),
     ]
 
     var fullCases: [FullFrameParityCaseJSON] = []

@@ -73,6 +73,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.halidelab.app.engine.LinearImage
 import com.halidelab.app.engine.SilverHalidePhysicsEngine
+import com.halidelab.app.model.CrystalTypeOverride
 import com.halidelab.app.model.DevelopSettings
 import com.halidelab.app.model.FilmAspectRatio
 import com.halidelab.app.model.FilmFormat
@@ -624,6 +625,34 @@ fun FrameDetailScreen(frameId: String, viewModel: HalideViewModel) {
                   }
                 }
               }
+
+              Spacer(Modifier.height(14.dp))
+              Text("SILVER HALIDE CRYSTAL MORPHOLOGY", style = MaterialTheme.typography.labelSmall, color = CyanShadow)
+              Spacer(Modifier.height(6.dp))
+              Row(horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth()) {
+                CrystalTypeOverride.entries.forEach { crys ->
+                  val sel = draft.crystalOverride == crys
+                  Box(
+                    modifier = Modifier
+                      .weight(1f)
+                      .clip(RoundedCornerShape(8.dp))
+                      .background(if (sel) SafelightAmber else ObsidianBg)
+                      .border(1.dp, if (sel) SafelightAmber else DarkroomBorder, RoundedCornerShape(8.dp))
+                      .clickable { draft = draft.copy(crystalOverride = crys) }
+                      .padding(vertical = 8.dp),
+                    contentAlignment = Alignment.Center,
+                  ) {
+                    Text(crys.shortLabel, style = MaterialTheme.typography.labelSmall, color = if (sel) ObsidianBg else FilmMist)
+                  }
+                }
+              }
+              Spacer(Modifier.height(4.dp))
+              val resolvedCrystal = draft.crystalOverride.resolve(draft.stock)
+              Text(
+                "${resolvedCrystal.displayLabel} · ${if (draft.stock.bleachedDyeCloud) "Bleached CMY Dye Cloud" else "Opaque Metallic Silver"}",
+                style = MaterialTheme.typography.bodySmall,
+                color = FilmMist,
+              )
 
               Spacer(Modifier.height(14.dp))
               Text("OPTICAL LENS FILTER", style = MaterialTheme.typography.labelSmall, color = CyanShadow)

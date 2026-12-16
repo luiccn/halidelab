@@ -1,6 +1,7 @@
 package com.halidelab.app.engine
 
 import android.graphics.Bitmap
+import com.halidelab.app.model.CrystalType
 import com.halidelab.app.model.DevelopSettings
 import com.halidelab.app.model.EmulsionProcess
 import com.halidelab.app.model.FilmStock
@@ -41,6 +42,7 @@ data class MicroscopeTelemetry(
   val developedDensityPercent: Int,
   val meanGrainMicrons: Float,
   val halationEnergy: Float,
+  val crystalLabel: String = "T-GRAIN · DYE CLOUD",
 )
 
 data class MicroscopeResult(
@@ -312,6 +314,7 @@ object SilverHalidePhysicsEngine {
                 eB = exposed[idx + 2],
                 adjacencyBoost = adjacencyBoost,
                 stock = stock,
+                crystalType = settings.crystalOverride.resolve(stock),
                 pp = pp,
                 densityOffset = densityOffset,
                 contrastGain = contrastGain,
@@ -490,7 +493,9 @@ object SilverHalidePhysicsEngine {
             gx = x.toFloat() * coordScale, gy = gy,
             eR = exposed[idx], eG = exposed[idx + 1], eB = exposed[idx + 2],
             adjacencyBoost = adjBoost,
-            stock = stock, pp = pp,
+            stock = stock,
+            crystalType = settings.crystalOverride.resolve(stock),
+            pp = pp,
             densityOffset = densityOffset, contrastGain = contrastGain,
             warmthR = warmthR, tintG = tintG, warmthB = warmthB,
           )
@@ -585,9 +590,10 @@ object SilverHalidePhysicsEngine {
         val localLuma = 0.25f * eR + 0.62f * eG + 0.13f * eB
         sumLuma += localLuma
 
-        val crystalR = microCrystalField(filmX, filmY, 11, eR, pp.effGrainAmt, pp.effClump, filmGrainFreq)
-        val crystalG = microCrystalField(filmX, filmY, 29, eG, pp.effGrainAmt, pp.effClump, filmGrainFreq)
-        val crystalB = microCrystalField(filmX, filmY, 47, eB, pp.effGrainAmt, pp.effClump, filmGrainFreq)
+        val resolvedCrystal = settings.crystalOverride.resolve(stock)
+        val crystalR = microCrystalField(filmX, filmY, 11, eR, pp.effGrainAmt, pp.effClump, filmGrainFreq, resolvedCrystal, stock.bleachedDyeCloud)
+        val crystalG = microCrystalField(filmX, filmY, 29, eG, pp.effGrainAmt, pp.effClump, filmGrainFreq, resolvedCrystal, stock.bleachedDyeCloud)
+        val crystalB = microCrystalField(filmX, filmY, 47, eB, pp.effGrainAmt, pp.effClump, filmGrainFreq, resolvedCrystal, stock.bleachedDyeCloud)
 
         var outR: Float
         var outG: Float
@@ -595,7 +601,7 @@ object SilverHalidePhysicsEngine {
 
         if (stock.isMonochrome) {
           val panE = max(1e-5f, stock.monochromeWeights[0] * eR + stock.monochromeWeights[1] * eG + stock.monochromeWeights[2] * eB)
-          val crystalM = microCrystalField(filmX, filmY, 7, panE, pp.effGrainAmt * 1.15f, pp.effClump, filmGrainFreq)
+          val crystalM = microCrystalField(filmX, filmY, 7, panE, pp.effGrainAmt * 1.15f, pp.effClump, filmGrainFreq, resolvedCrystal, stock.bleachedDyeCloud)
           val dev = developCharacteristicCurve(panE * (1f + crystalM), stock, pp.effNegGamma, pp.effToe, 1f, 1f)
           sumDensity += dev
           val toned = applyScannerGrade(dev, densityOffset, contrastGain, stock.baseFloor)
@@ -650,10 +656,12 @@ object SilverHalidePhysicsEngine {
     }
 
     val meanMicrons = (1.65f - avgDensity * 0.92f).coerceIn(0.45f, 2.1f) * pp.effGrainAmt / max(0.5f, settings.filmFormat.refScale)
+    val cType = settings.crystalOverride.resolve(stock)
+    val cLabel = "${cType.shortLabel} · ${if (stock.bleachedDyeCloud) "DYE CLOUD" else "METALLIC Ag"}"
 
     return MicroscopeResult(
       bitmap = Bitmap.createBitmap(pixels, outSize, outSize, Bitmap.Config.ARGB_8888),
-      telemetry = MicroscopeTelemetry(zone, avgLuma, (avgDensity * 100f).roundToInt(), meanMicrons, avgHalation),
+      telemetry = MicroscopeTelemetry(zone, avgLuma, (avgDensity * 100f).roundToInt(), meanMicrons, avgHalation, cLabel),
     )
   }
 
@@ -695,7 +703,9 @@ object SilverHalidePhysicsEngine {
     return developExposedPixel(
       gx = gx, gy = gy, eR = eR, eG = eG, eB = eB,
       adjacencyBoost = 1.0f,
-      stock = stock, pp = pp,
+      stock = stock,
+      crystalType = settings.crystalOverride.resolve(stock),
+      pp = pp,
       densityOffset = densityOffset, contrastGain = contrastGain,
       warmthR = warmthR, tintG = tintG, warmthB = warmthB,
     )
@@ -798,7 +808,9 @@ object SilverHalidePhysicsEngine {
           gx = x.toFloat() * coordScale, gy = gy,
           eR = exposed[idx], eG = exposed[idx + 1], eB = exposed[idx + 2],
           adjacencyBoost = adjacencyBoost,
-          stock = stock, pp = pp,
+          stock = stock,
+          crystalType = settings.crystalOverride.resolve(stock),
+          pp = pp,
           densityOffset = densityOffset, contrastGain = contrastGain,
           warmthR = warmthR, tintG = tintG, warmthB = warmthB,
         )
@@ -820,6 +832,7 @@ object SilverHalidePhysicsEngine {
     eB: Float,
     adjacencyBoost: Float,
     stock: FilmStock,
+    crystalType: CrystalType,
     pp: PushPullPhysics,
     densityOffset: Float,
     contrastGain: Float,
@@ -827,9 +840,10 @@ object SilverHalidePhysicsEngine {
     tintG: Float,
     warmthB: Float,
   ): Triple<Float, Float, Float> {
+    val dyeCloud = stock.bleachedDyeCloud
     return if (stock.isMonochrome) {
       val panE = max(1e-5f, (stock.monochromeWeights[0] * eR + stock.monochromeWeights[1] * eG + stock.monochromeWeights[2] * eB) * adjacencyBoost)
-      val grain = simulateSilverCrystalNoisePhysical(gx, gy, 0, panE, pp.effGrainAmt, pp.effClump, stock.shadowGrainSuppression)
+      val grain = simulateSilverCrystalNoisePhysical(gx, gy, 0, panE, pp.effGrainAmt, pp.effClump, stock.shadowGrainSuppression, crystalType, dyeCloud)
       val developed = developCharacteristicCurve(panE * (1f + grain), stock, pp.effNegGamma, pp.effToe, 1f, 1f)
       val toned = applyScannerGrade(developed, densityOffset, contrastGain, stock.baseFloor)
       Triple(
@@ -842,10 +856,10 @@ object SilverHalidePhysicsEngine {
       val adjG = max(1e-5f, eG * adjacencyBoost)
       val adjB = max(1e-5f, eB * adjacencyBoost)
 
-      val sharedClump = simulateSilverCrystalNoisePhysical(gx, gy, 17, (adjR + adjG + adjB) * 0.333f, pp.effGrainAmt * 0.55f, pp.effClump, stock.shadowGrainSuppression)
-      val gR = sharedClump + simulateSilverCrystalNoisePhysical(gx, gy, 1, adjR, pp.effGrainAmt * 0.62f, pp.effClump, stock.shadowGrainSuppression)
-      val gG = sharedClump + simulateSilverCrystalNoisePhysical(gx, gy, 2, adjG, pp.effGrainAmt * 0.52f, pp.effClump, stock.shadowGrainSuppression)
-      val gB = sharedClump + simulateSilverCrystalNoisePhysical(gx, gy, 3, adjB, pp.effGrainAmt * 0.72f, pp.effClump, stock.shadowGrainSuppression)
+      val sharedClump = simulateSilverCrystalNoisePhysical(gx, gy, 17, (adjR + adjG + adjB) * 0.333f, pp.effGrainAmt * 0.55f, pp.effClump, stock.shadowGrainSuppression, crystalType, dyeCloud)
+      val gR = sharedClump + simulateSilverCrystalNoisePhysical(gx, gy, 1, adjR, pp.effGrainAmt * 0.62f, pp.effClump, stock.shadowGrainSuppression, crystalType, dyeCloud)
+      val gG = sharedClump + simulateSilverCrystalNoisePhysical(gx, gy, 2, adjG, pp.effGrainAmt * 0.52f, pp.effClump, stock.shadowGrainSuppression, crystalType, dyeCloud)
+      val gB = sharedClump + simulateSilverCrystalNoisePhysical(gx, gy, 3, adjB, pp.effGrainAmt * 0.72f, pp.effClump, stock.shadowGrainSuppression, crystalType, dyeCloud)
 
       val hR = developCharacteristicCurve(adjR * (1f + gR), stock, pp.effNegGamma, pp.effToe, stock.channelToe[0], stock.channelGamma[0])
       val hG = developCharacteristicCurve(adjG * (1f + gG), stock, pp.effNegGamma, pp.effToe, stock.channelToe[1], stock.channelGamma[1])
@@ -963,9 +977,87 @@ object SilverHalidePhysicsEngine {
     return max(baseFloor, contrasted)
   }
 
+  private fun smoothstep(e0: Float, e1: Float, x: Float): Float {
+    val t = ((x - e0) / (e1 - e0)).coerceIn(0f, 1f)
+    return t * t * (3f - 2f * t)
+  }
+
   /**
-   * Resolution-independent physical film-frame silver halide crystal noise.
-   * Coordinates (gx, gy) are normalized to the physical film frame so preview & full-res exports match identically!
+   * Deterministic 3x3 Voronoi cellular crystal morphology synthesizer:
+   * - TABULAR_T_GRAIN: Flat polygonal/hexagonal platelets aligned parallel to film plane (smooth interior, tight packing)
+   * - CUBIC_CLASSIC: Sharp 3D octahedral/cubic silver clumps with high-contrast gritty edges
+   * - CORE_SHELL_DELTA: Large epitaxial hexagonal shell + dense silver iodide core (Delta 3200)
+   * - bleachedDyeCloud: Diffuses oxidized CMY dye clouds radially outward vs crisp unbleached metallic B&W silver
+   */
+  private fun voronoiCrystalSignal(
+    fx: Float,
+    fy: Float,
+    seed: Int,
+    crystalType: CrystalType,
+    bleachedDyeCloud: Boolean,
+  ): Float {
+    val ix = floor(fx).toInt()
+    val iy = floor(fy).toInt()
+    var minD1Sq = 1e9f
+    var minD2Sq = 1e9f
+    var bestVal = 0f
+
+    for (dy in -1..1) {
+      val cyCell = iy + dy
+      for (dx in -1..1) {
+        val cxCell = ix + dx
+        val px = cxCell.toFloat() + 0.14f + 0.72f * hashFloat(cxCell, cyCell, seed)
+        val py = cyCell.toFloat() + 0.14f + 0.72f * hashFloat(cxCell, cyCell, seed + 53)
+        val ddx = fx - px
+        val ddy = fy - py
+        val dSq = ddx * ddx + ddy * ddy
+        if (dSq < minD1Sq) {
+          minD2Sq = minD1Sq
+          minD1Sq = dSq
+          bestVal = (hashFloat(cxCell, cyCell, seed + 137) - 0.5f) * 2.0f
+        } else if (dSq < minD2Sq) {
+          minD2Sq = dSq
+        }
+      }
+    }
+
+    val d1 = sqrt(minD1Sq)
+    val d2 = sqrt(minD2Sq)
+    val edgeDist = max(0f, d2 - d1)
+
+    return when (crystalType) {
+      CrystalType.TABULAR_T_GRAIN -> {
+        val platelet = smoothstep(0.0f, 0.24f, edgeDist) * (1.0f - smoothstep(0.46f, 0.78f, d1))
+        if (bleachedDyeCloud) {
+          val shape = exp(-minD1Sq * 2.8f) * 0.58f + platelet * 0.42f
+          bestVal * shape * 1.15f
+        } else {
+          val shape = platelet * 0.78f + exp(-minD1Sq * 5.0f) * 0.22f
+          bestVal * shape * 1.32f
+        }
+      }
+      CrystalType.CUBIC_CLASSIC -> {
+        val speck = exp(-minD1Sq * 8.5f)
+        if (bleachedDyeCloud) {
+          val shape = exp(-minD1Sq * 3.8f) * 0.65f + speck * 0.35f
+          bestVal * shape * 1.40f
+        } else {
+          val shape = speck * 0.82f + (1.0f - smoothstep(0.0f, 0.42f, d1)) * 0.35f
+          bestVal * shape * 1.65f
+        }
+      }
+      CrystalType.CORE_SHELL_DELTA -> {
+        val core = exp(-minD1Sq * 5.0f)
+        val shell = smoothstep(0.0f, 0.22f, edgeDist) * (1.0f - smoothstep(0.50f, 0.85f, d1))
+        val shape = if (bleachedDyeCloud) (core * 0.55f + shell * 0.45f) else (core * 0.65f + shell * 0.55f)
+        bestVal * shape * 1.48f
+      }
+    }
+  }
+
+  /**
+   * Resolution-independent physical film-frame silver halide crystal & dye-cloud model.
+   * Combines Wiener-shaped fine lattice noise with true 3x3 Voronoi crystal morphology!
    */
   private fun simulateSilverCrystalNoisePhysical(
     gx: Float,
@@ -975,6 +1067,8 @@ object SilverHalidePhysicsEngine {
     grainAmt: Float,
     clumping: Float,
     shadowSuppression: Float,
+    crystalType: CrystalType,
+    bleachedDyeCloud: Boolean,
   ): Float {
     if (grainAmt <= 0.001f) return 0f
 
@@ -987,12 +1081,23 @@ object SilverHalidePhysicsEngine {
     val envMed = sqrt(max(0f, pMed * (1f - pMed * 0.62f)))
     val envFine = sqrt(max(0f, pFine * (1f - pFine * 0.45f)))
 
-    val nFine = sampleLatticeGaussian(gx, gy, layerSeed)
-    val nMed = sampleLatticeGaussian(gx * 0.5f, gy * 0.5f, layerSeed + 31)
-    val nCoarse = sampleLatticeGaussian(gx * 0.25f, gy * 0.25f, layerSeed + 67)
+    val freqMult = when (crystalType) {
+      CrystalType.TABULAR_T_GRAIN -> 0.78f
+      CrystalType.CUBIC_CLASSIC -> 0.95f
+      CrystalType.CORE_SHELL_DELTA -> 0.56f
+    }
 
-    val combined = nFine * envFine * 0.55f + nMed * envMed * (0.45f + clumping * 0.35f) + nCoarse * envFast * (0.28f + clumping * 0.42f)
-    return (combined * 0.165f * grainAmt).coerceIn(-0.62f, 0.85f)
+    val nFine = if (bleachedDyeCloud) {
+      sampleLatticeGaussian(gx * 0.85f, gy * 0.85f, layerSeed) * 0.72f
+    } else {
+      val grit = if (crystalType == CrystalType.CUBIC_CLASSIC) 1.12f else 0.92f
+      sampleLatticeGaussian(gx, gy, layerSeed) * grit
+    }
+    val nMed = voronoiCrystalSignal(gx * 0.48f * freqMult, gy * 0.48f * freqMult, layerSeed + 31, crystalType, bleachedDyeCloud)
+    val nCoarse = voronoiCrystalSignal(gx * 0.24f * freqMult, gy * 0.24f * freqMult, layerSeed + 67, crystalType, bleachedDyeCloud)
+
+    val combined = nFine * envFine * 0.50f + nMed * envMed * (0.52f + clumping * 0.35f) + nCoarse * envFast * (0.34f + clumping * 0.42f)
+    return (combined * 0.175f * grainAmt).coerceIn(-0.62f, 0.85f)
   }
 
   private fun sampleLatticeGaussian(fx: Float, fy: Float, seed: Int): Float {
@@ -1017,20 +1122,26 @@ object SilverHalidePhysicsEngine {
     grainAmt: Float,
     clumping: Float,
     zoomFreq: Float,
+    crystalType: CrystalType,
+    bleachedDyeCloud: Boolean,
   ): Float {
     if (grainAmt <= 0.001f) return 0f
-    val coarse = smoothCrystalLayer(filmX * 0.65f, filmY * 0.65f, seed + 13)
-    val medium = smoothCrystalLayer(filmX * 1.45f, filmY * 1.45f, seed + 41)
-    val fine = smoothCrystalLayer(filmX * 3.1f, filmY * 3.1f, seed + 97)
+    val freqMult = when (crystalType) {
+      CrystalType.TABULAR_T_GRAIN -> 0.82f
+      CrystalType.CUBIC_CLASSIC -> 1.05f
+      CrystalType.CORE_SHELL_DELTA -> 0.58f
+    }
+    val coarse = voronoiCrystalSignal(filmX * 0.55f * freqMult, filmY * 0.55f * freqMult, seed + 13, crystalType, bleachedDyeCloud)
+    val medium = voronoiCrystalSignal(filmX * 1.15f * freqMult, filmY * 1.15f * freqMult, seed + 41, crystalType, bleachedDyeCloud)
+    val fine = voronoiCrystalSignal(filmX * 2.25f * freqMult, filmY * 2.25f * freqMult, seed + 97, crystalType, bleachedDyeCloud)
     val shadowFactor = exp(-exposure * 4.5f)
     val midFactor = (exposure * 3.2f) * exp(-exposure * 1.3f)
     val highFactor = 1f - exp(-exposure * 1.6f)
-    val coarseCrystal = if (coarse > 0.25f - shadowFactor * 0.15f) coarse else coarse * 0.35f
-    val rawField = coarseCrystal * (0.34f + shadowFactor * 0.48f + clumping * 0.25f) +
-      medium * (0.42f + midFactor * 0.55f) +
-      fine * (0.28f + highFactor * 0.32f)
-    val zoomBoost = 0.85f + min(1.0f, zoomFreq / 10f) * 0.55f
-    return (rawField * 0.28f * grainAmt * zoomBoost).coerceIn(-0.72f, 0.95f)
+    val rawField = coarse * (0.40f + shadowFactor * 0.52f + clumping * 0.25f) +
+      medium * (0.48f + midFactor * 0.55f) +
+      fine * (0.30f + highFactor * 0.34f)
+    val zoomBoost = 0.88f + min(1.0f, zoomFreq / 10f) * 0.55f
+    return (rawField * 0.30f * grainAmt * zoomBoost).coerceIn(-0.72f, 0.95f)
   }
 
   private fun smoothCrystalLayer(x: Float, y: Float, seed: Int): Float {

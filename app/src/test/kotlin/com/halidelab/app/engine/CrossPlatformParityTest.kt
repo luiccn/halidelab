@@ -1,5 +1,6 @@
 package com.halidelab.app.engine
 
+import com.halidelab.app.model.CrystalTypeOverride
 import com.halidelab.app.model.DevelopSettings
 import com.halidelab.app.model.FilmFormat
 import com.halidelab.app.model.FilmStock
@@ -26,6 +27,7 @@ class CrossPlatformParityTest {
     val pushPullStops: Float = 0f,
     val opticalFilter: OpticalFilter = OpticalFilter.NONE,
     val filmFormat: FilmFormat = FilmFormat.FULL_FRAME_35MM,
+    val crystalOverride: CrystalTypeOverride = CrystalTypeOverride.STOCK_DEFAULT,
     val scanDensity: Float,
     val scanContrast: Float,
     val scanWarmth: Float,
@@ -102,6 +104,7 @@ class CrossPlatformParityTest {
     pushPullStops = r.pushPullStops,
     opticalFilter = r.opticalFilter,
     filmFormat = r.filmFormat,
+    crystalOverride = r.crystalOverride,
     scanDensity = r.scanDensity,
     scanContrast = r.scanContrast,
     scanWarmth = r.scanWarmth,

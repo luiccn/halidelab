@@ -212,6 +212,13 @@ fun GrainMicroscopeScreen(frameId: String, viewModel: HalideViewModel) {
           style = MaterialTheme.typography.labelLarge,
           color = CyanShadow,
         )
+        tel?.crystalLabel?.let { cLbl ->
+          Text(
+            text = cLbl,
+            style = MaterialTheme.typography.labelSmall,
+            color = SafelightAmber,
+          )
+        }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
           TelemetryStat("AgX DENSITY", tel?.let { "${it.developedDensityPercent}%" } ?: "--")
           TelemetryStat("GRAIN SIZE", tel?.let { String.format("%.2f μm", it.meanGrainMicrons) } ?: "--")
