@@ -388,6 +388,27 @@ class DarkroomRepository(private val context: Context) {
       decoded
     }
 
+  /**
+   * Decodes a fast, un-aspect-cropped 640px linear negative for real-time split-screen editing.
+   * Keeping aspect crop out of the base buffer makes switching 4:3 / 3:2 / 1:1 / 16:9 / XPAN instantaneous!
+   */
+  suspend fun loadEditPreviewBaseNegative(frame: FilmFrame, maxLongEdge: Int = 640): LinearImage =
+    withContext(Dispatchers.Default) {
+      val file = rawFileFor(frame)
+      val decodedRaw = if (file.extension.lowercase() == "hraw") {
+        val full = readHrawFile(file)
+        full.downsampleTo(maxLongEdge)
+      } else {
+        val decodeEdge = if (frame.cropZoomFactor > 1.05f) {
+          (maxLongEdge * frame.cropZoomFactor.coerceAtMost(2.0f)).toInt()
+        } else {
+          maxLongEdge
+        }
+        RawNegativeDecoder.decodeToLinear(file, maxLongEdge = decodeEdge)
+      }
+      decodedRaw.centerCropZoom(frame.cropZoomFactor)
+    }
+
   suspend fun renderMicroscope(
     frame: FilmFrame,
     normX: Float,

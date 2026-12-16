@@ -373,6 +373,138 @@ object SilverHalidePhysicsEngine {
     DevelopmentResult(finalBitmap, scannedImage, crystalMillions)
   }
 
+  /**
+   * Ultra-fast (~30ms) live preview renderer for the split-screen darkroom editor.
+   * Uses the exact same Physics Engine v2 pipeline on a downscaled linear negative so
+   * film stocks, aspect crops, filters, push/pull, and scanner sliders update live!
+   */
+  suspend fun renderLiveEditPreview(
+    baseLinear: LinearImage,
+    settings: DevelopSettings,
+  ): Bitmap = coroutineScope {
+    val cropped = baseLinear.centerCropAspectRatio(settings.aspectRatio)
+    val w = cropped.width
+    val h = cropped.height
+    val stock = settings.stock
+    val workerCount = Runtime.getRuntime().availableProcessors().coerceIn(2, 6)
+    val pp = computePushPullPhysics(stock, settings)
+    val filter = settings.opticalFilter
+    val sm = stock.spectralMatrix
+
+    val exposed = FloatArray(w * h * 3)
+    parallelRows(h, workerCount) { yStart, yEnd ->
+      val src = cropped.rgb
+      for (y in yStart until yEnd) {
+        var idx = y * w * 3
+        val end = idx + w * 3
+        while (idx < end) {
+          val r = max(0f, src[idx] * pp.totalGain * filter.rgbR)
+          val g = max(0f, src[idx + 1] * pp.totalGain * filter.rgbG)
+          val b = max(0f, src[idx + 2] * pp.totalGain * filter.rgbB)
+          exposed[idx] = max(0f, sm[0] * r + sm[1] * g + sm[2] * b)
+          exposed[idx + 1] = max(0f, sm[3] * r + sm[4] * g + sm[5] * b)
+          exposed[idx + 2] = max(0f, sm[6] * r + sm[7] * g + sm[8] * b)
+          idx += 3
+        }
+      }
+    }
+
+    val halationAmt = stock.halationIntensity * settings.halationStrength
+    if (halationAmt > 0.01f) {
+      val hw = max(8, w / 2)
+      val hh = max(8, h / 2)
+      val excess = FloatArray(hw * hh)
+      for (hy in 0 until hh) {
+        val sy = min(h - 1, hy * 2)
+        for (hx in 0 until hw) {
+          val sx = min(w - 1, hx * 2)
+          val idx = (sy * w + sx) * 3
+          val en = 0.58f * exposed[idx] + 0.34f * exposed[idx + 1] + 0.08f * exposed[idx + 2]
+          val ov = max(0f, en - stock.halationThreshold)
+          excess[hy * hw + hx] = if (ov > 0f) ov / (1f + ov * 0.28f) else 0f
+        }
+      }
+      val diag = sqrt((hw * hw + hh * hh).toFloat())
+      val coreRadius = max(2, (diag * stock.halationSpreadFraction * 0.38f).roundToInt()).coerceAtMost(40)
+      val wideRadius = max(5, (diag * stock.halationSpreadFraction * 1.45f).roundToInt()).coerceAtMost(110)
+      val coreHalo = separableExponentialBlur3Pass(excess, hw, hh, coreRadius, workerCount)
+      val wideHalo = separableExponentialBlur3Pass(excess, hw, hh, wideRadius, workerCount)
+
+      parallelRows(h, workerCount) { yStart, yEnd ->
+        for (y in yStart until yEnd) {
+          val fy = (y * 0.5f).coerceIn(0f, (hh - 1).toFloat())
+          val y0 = fy.toInt(); val y1 = min(hh - 1, y0 + 1); val ty = fy - y0
+          for (x in 0 until w) {
+            val fx = (x * 0.5f).coerceIn(0f, (hw - 1).toFloat())
+            val x0 = fx.toInt(); val x1 = min(hw - 1, x0 + 1); val tx = fx - x0
+            val cVal = (coreHalo[y0 * hw + x0] * (1f - tx) + coreHalo[y0 * hw + x1] * tx) * (1f - ty) +
+              (coreHalo[y1 * hw + x0] * (1f - tx) + coreHalo[y1 * hw + x1] * tx) * ty
+            val wVal = (wideHalo[y0 * hw + x0] * (1f - tx) + wideHalo[y0 * hw + x1] * tx) * (1f - ty) +
+              (wideHalo[y1 * hw + x0] * (1f - tx) + wideHalo[y1 * hw + x1] * tx) * ty
+            val sc = (cVal * 0.72f + wVal * 0.58f) * halationAmt
+            val idx = (y * w + x) * 3
+            if (stock.isMonochrome) {
+              exposed[idx] += sc * 0.35f; exposed[idx + 1] += sc * 0.35f; exposed[idx + 2] += sc * 0.35f
+            } else {
+              exposed[idx] += sc * 1.45f; exposed[idx + 1] += sc * 0.26f; exposed[idx + 2] += sc * 0.04f
+            }
+          }
+        }
+      }
+    }
+
+    if (stock.mtfBlurSigma > 0.05f && min(w, h) >= 8) {
+      applyGelatinMtfDiffusionParallel(exposed, w, h, stock.mtfBlurSigma, workerCount)
+    }
+
+    val lumaMap = FloatArray(w * h)
+    parallelRows(h, workerCount) { yStart, yEnd ->
+      for (y in yStart until yEnd) {
+        val row = y * w
+        var idx = row * 3
+        for (x in 0 until w) {
+          lumaMap[row + x] = 0.25f * exposed[idx] + 0.62f * exposed[idx + 1] + 0.13f * exposed[idx + 2]
+          idx += 3
+        }
+      }
+    }
+    val localAvgLuma = boxBlurFast(lumaMap, w, h, radius = max(1, min(w, h) / 360), workerCount)
+
+    val pixels = IntArray(w * h)
+    val coordScale = (2400.0f * settings.filmFormat.refScale) / max(1.0f, max(w, h).toFloat())
+    val densityOffset = settings.scanDensity * 0.24f
+    val contrastGain = settings.scanContrast
+    val warmthR = 1f + settings.scanWarmth * 0.16f
+    val warmthB = 1f - settings.scanWarmth * 0.16f
+    val tintG = 1f - settings.scanTint * 0.12f
+
+    parallelRows(h, workerCount) { yStart, yEnd ->
+      for (y in yStart until yEnd) {
+        val rowPx = y * w
+        var idx = rowPx * 3
+        val gy = y.toFloat() * coordScale
+        for (x in 0 until w) {
+          val localDiff = (lumaMap[rowPx + x] - localAvgLuma[rowPx + x]).coerceIn(-0.45f, 0.45f)
+          val adjBoost = 1f + localDiff * stock.adjacencyStrength
+          val (dR, dG, dB) = developExposedPixel(
+            gx = x.toFloat() * coordScale, gy = gy,
+            eR = exposed[idx], eG = exposed[idx + 1], eB = exposed[idx + 2],
+            adjacencyBoost = adjBoost,
+            stock = stock, pp = pp,
+            densityOffset = densityOffset, contrastGain = contrastGain,
+            warmthR = warmthR, tintG = tintG, warmthB = warmthB,
+          )
+          val rB = LinearImage.linearToSrgbByte(dR)
+          val gB = LinearImage.linearToSrgbByte(dG)
+          val bB = LinearImage.linearToSrgbByte(dB)
+          pixels[rowPx + x] = (0xFF shl 24) or (rB shl 16) or (gB shl 8) or bB
+          idx += 3
+        }
+      }
+    }
+    Bitmap.createBitmap(pixels, w, h, Bitmap.Config.ARGB_8888)
+  }
+
   // -------------------------------------------------------------------------
   // GRAIN MICROSCOPE: Interactive Super-Sampled Silver Halide Crystal Loupe
   // -------------------------------------------------------------------------

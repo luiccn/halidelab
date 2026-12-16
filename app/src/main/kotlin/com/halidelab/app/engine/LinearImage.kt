@@ -71,6 +71,27 @@ class LinearImage(
     cameraModel = cameraModel,
   )
 
+  fun downsampleTo(maxLongEdge: Int): LinearImage {
+    val longEdge = max(width, height)
+    if (maxLongEdge <= 0 || longEdge <= maxLongEdge) return this
+    val scale = maxLongEdge.toFloat() / longEdge.toFloat()
+    val outW = max(16, (width * scale).roundToInt())
+    val outH = max(16, (height * scale).roundToInt())
+    val out = FloatArray(outW * outH * 3)
+    for (y in 0 until outH) {
+      val sy = min(height - 1, (y / scale).toInt())
+      for (x in 0 until outW) {
+        val sx = min(width - 1, (x / scale).toInt())
+        val sIdx = (sy * width + sx) * 3
+        val dIdx = (y * outW + x) * 3
+        out[dIdx] = rgb[sIdx]
+        out[dIdx + 1] = rgb[sIdx + 1]
+        out[dIdx + 2] = rgb[sIdx + 2]
+      }
+    }
+    return LinearImage(outW, outH, out, isRaw, iso, shutterNs, cameraModel)
+  }
+
   /**
    * Applies an optical-center crop matching digital zoom above the physical lens's native focal length.
    */
