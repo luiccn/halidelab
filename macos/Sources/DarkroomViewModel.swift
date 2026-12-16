@@ -129,6 +129,7 @@ final class DarkroomViewModel: ObservableObject {
     }
 
     var firstNewId: UUID? = nil
+    var addedForThumbs: [(UUID, URL)] = []
     for url in collected {
       if let existing = negatives.first(where: { $0.url == url }) {
         if firstNewId == nil { firstNewId = existing.id }
@@ -146,6 +147,7 @@ final class DarkroomViewModel: ObservableObject {
         cameraModel: nil
       )
       negatives.append(item)
+      addedForThumbs.append((newId, url))
       // Load sidecar .halide.json if present next to the RAW negative
       if let sidecar = loadSidecarRecipe(for: url) {
         recipesById[newId] = sidecar
@@ -155,8 +157,31 @@ final class DarkroomViewModel: ObservableObject {
       if firstNewId == nil { firstNewId = newId }
     }
 
+    if !addedForThumbs.isEmpty {
+      loadThumbnailsInBackground(addedForThumbs)
+    }
+
     if let targetId = firstNewId {
       selectNegative(targetId)
+    }
+  }
+
+  private func loadThumbnailsInBackground(_ items: [(UUID, URL)]) {
+    Task.detached(priority: .utility) {
+      for (id, url) in items {
+        guard let quick = RawDecoder.extractQuickThumbnail(url: url, maxPixelSize: 220) else { continue }
+        await MainActor.run {
+          if let idx = self.negatives.firstIndex(where: { $0.id == id }) {
+            if self.negatives[idx].thumbnail == nil {
+              self.negatives[idx].thumbnail = quick.image
+            }
+            if self.negatives[idx].fullWidth == 0 && quick.fullW > 0 {
+              self.negatives[idx].fullWidth = quick.fullW
+              self.negatives[idx].fullHeight = quick.fullH
+            }
+          }
+        }
+      }
     }
   }
 

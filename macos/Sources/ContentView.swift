@@ -267,23 +267,61 @@ struct ContentView: View {
       .padding(.horizontal, 14)
       .padding(.vertical, 9)
       .background(DarkroomColors.surface)
+      .zIndex(10)
 
       Divider().background(DarkroomColors.border)
 
-      // Main Canvas
+      // Main Canvas (clipped + bounded contentShape so 200% zoom NEVER overlaps toolbar hit-testing!)
       ZStack {
         DarkroomColors.obsidian
 
         if let filmImg = vm.previewImage, let rawImg = vm.rawPreviewImage {
           switch vm.viewMode {
           case .film:
-            Image(nsImage: filmImg)
-              .resizable()
-              .scaledToFit()
-              .scaleEffect(vm.canvasZoom.scale)
-              .offset(panOffset)
-              .padding(18)
+            GeometryReader { _ in
+              Image(nsImage: filmImg)
+                .resizable()
+                .scaledToFit()
+                .scaleEffect(vm.canvasZoom.scale)
+                .offset(panOffset)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(18)
+            }
+            .clipped()
+            .contentShape(Rectangle())
+            .onTapGesture(count: 2) {
+              vm.canvasZoom = (vm.canvasZoom == .fit) ? .x100 : .fit
+            }
+            .gesture(
+              DragGesture()
+                .onChanged { val in
+                  guard vm.canvasZoom != .fit else { return }
+                  panOffset = CGSize(
+                    width: lastPanOffset.width + val.translation.width,
+                    height: lastPanOffset.height + val.translation.height
+                  )
+                }
+                .onEnded { _ in
+                  lastPanOffset = panOffset
+                }
+            )
+
+          case .raw:
+            ZStack(alignment: .top) {
+              GeometryReader { _ in
+                Image(nsImage: rawImg)
+                  .resizable()
+                  .scaledToFit()
+                  .scaleEffect(vm.canvasZoom.scale)
+                  .offset(panOffset)
+                  .frame(maxWidth: .infinity, maxHeight: .infinity)
+                  .padding(18)
+              }
               .clipped()
+              .contentShape(Rectangle())
+              .onTapGesture(count: 2) {
+                vm.canvasZoom = (vm.canvasZoom == .fit) ? .x100 : .fit
+              }
               .gesture(
                 DragGesture()
                   .onChanged { val in
@@ -297,16 +335,6 @@ struct ContentView: View {
                     lastPanOffset = panOffset
                   }
               )
-
-          case .raw:
-            ZStack(alignment: .top) {
-              Image(nsImage: rawImg)
-                .resizable()
-                .scaledToFit()
-                .scaleEffect(vm.canvasZoom.scale)
-                .offset(panOffset)
-                .padding(18)
-                .clipped()
               Text("ORIGINAL 32-BIT LINEAR RAW")
                 .font(.system(size: 11, weight: .bold, design: .monospaced))
                 .foregroundColor(DarkroomColors.obsidian)
@@ -315,6 +343,7 @@ struct ContentView: View {
                 .background(DarkroomColors.cyan)
                 .cornerRadius(6)
                 .padding(.top, 26)
+                .allowsHitTesting(false)
             }
 
           case .split:
@@ -363,8 +392,10 @@ struct ContentView: View {
         }
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .clipped()
 
       Divider().background(DarkroomColors.border)
+        .zIndex(10)
 
       // Bottom Status Bar
       HStack {

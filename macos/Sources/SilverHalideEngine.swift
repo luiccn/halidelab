@@ -47,6 +47,40 @@ enum RawDecoder {
     "raf", "dng", "arw", "cr2", "cr3", "nef", "orf", "rw2", "pef", "jpg", "jpeg", "png", "tif", "tiff", "heic"
   ]
 
+  /// Fast embedded-preview thumbnail extractor (~2-5ms per Fujifilm .RAF / .DNG) for instant film-strip previews.
+  static func extractQuickThumbnail(url: URL, maxPixelSize: Int = 220) -> (image: NSImage, fullW: Int, fullH: Int)? {
+    guard let src = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+    var fullW = 0, fullH = 0
+    if let props = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any] {
+      let pw = (props[kCGImagePropertyPixelWidth] as? Int) ?? 0
+      let ph = (props[kCGImagePropertyPixelHeight] as? Int) ?? 0
+      let orient = (props[kCGImagePropertyOrientation] as? Int) ?? 1
+      if orient >= 5 && orient <= 8 {
+        fullW = ph; fullH = pw
+      } else {
+        fullW = pw; fullH = ph
+      }
+    }
+    let opts: [CFString: Any] = [
+      kCGImageSourceCreateThumbnailFromImageIfAbsent: true,
+      kCGImageSourceCreateThumbnailFromImageAlways: false,
+      kCGImageSourceCreateThumbnailWithTransform: true,
+      kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
+    ]
+    if let cg = CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary) {
+      return (NSImage(cgImage: cg, size: NSSize(width: cg.width, height: cg.height)), fullW, fullH)
+    }
+    let fallbackOpts: [CFString: Any] = [
+      kCGImageSourceCreateThumbnailFromImageAlways: true,
+      kCGImageSourceCreateThumbnailWithTransform: true,
+      kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
+    ]
+    if let cg = CGImageSourceCreateThumbnailAtIndex(src, 0, fallbackOpts as CFDictionary) {
+      return (NSImage(cgImage: cg, size: NSSize(width: cg.width, height: cg.height)), fullW, fullH)
+    }
+    return nil
+  }
+
   /// Decodes Fujifilm .RAF (and DNG/ARW/CR3/NEF/JPG) into a scene-referred 32-bit linear float RGB buffer.
   /// `autoExpose` defaults to `false` so dark/moody scenes keep authentic exposure and match Android decoding.
   static func decode(url: URL, targetLongEdge: Int = 1560, autoExpose: Bool = false) throws -> LinearBuffer {
