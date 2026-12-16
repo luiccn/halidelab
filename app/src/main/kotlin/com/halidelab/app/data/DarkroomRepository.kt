@@ -185,6 +185,7 @@ class DarkroomRepository(private val context: Context) {
     opticalFilter: OpticalFilter = OpticalFilter.NONE,
     filmFormat: FilmFormat = FilmFormat.FULL_FRAME_35MM,
     aspectRatio: FilmAspectRatio = FilmAspectRatio.NATIVE,
+    swapAspectOrientation: Boolean = false,
     iso: Int?,
     shutterNs: Long?,
     evBias: Float,
@@ -213,6 +214,7 @@ class DarkroomRepository(private val context: Context) {
         opticalFilter = opticalFilter,
         filmFormat = filmFormat,
         aspectRatio = aspectRatio,
+        swapAspectOrientation = swapAspectOrientation,
       ),
       status = FrameStatus.QUEUED,
       stageLabel = "Queued for darkroom",
@@ -363,7 +365,7 @@ class DarkroomRepository(private val context: Context) {
 
   suspend fun loadOrDecodeLinearNegative(frame: FilmFrame, maxLongEdge: Int = 2400): LinearImage =
     withContext(Dispatchers.Default) {
-      val cacheKey = "${frame.rawFileName}@${String.format("%.2f", frame.cropZoomFactor)}@${frame.settings.aspectRatio.name}"
+      val cacheKey = "${frame.rawFileName}@${String.format("%.2f", frame.cropZoomFactor)}@${frame.settings.aspectRatio.name}@${frame.settings.swapAspectOrientation}"
       synchronized(decodeCache) {
         decodeCache[cacheKey]?.let { return@withContext it }
       }
@@ -381,7 +383,7 @@ class DarkroomRepository(private val context: Context) {
       }
       val decoded = decodedRaw
         .centerCropZoom(frame.cropZoomFactor)
-        .centerCropAspectRatio(frame.settings.aspectRatio)
+        .centerCropAspectRatio(frame.settings.aspectRatio, frame.settings.swapAspectOrientation)
       synchronized(decodeCache) {
         decodeCache[cacheKey] = decoded
       }

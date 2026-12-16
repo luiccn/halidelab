@@ -54,6 +54,9 @@ class HalideViewModel(application: Application) : AndroidViewModel(application) 
   private val _selectedAspectRatio = MutableStateFlow(FilmAspectRatio.NATIVE)
   val selectedAspectRatio: StateFlow<FilmAspectRatio> = _selectedAspectRatio.asStateFlow()
 
+  private val _swapAspectOrientation = MutableStateFlow(false)
+  val swapAspectOrientation: StateFlow<Boolean> = _swapAspectOrientation.asStateFlow()
+
   private val _backStack = MutableStateFlow<List<HalideRoute>>(listOf(HalideRoute.Camera))
   val backStack: StateFlow<List<HalideRoute>> = _backStack.asStateFlow()
 
@@ -77,6 +80,13 @@ class HalideViewModel(application: Application) : AndroidViewModel(application) 
 
   fun selectAspectRatio(aspectRatio: FilmAspectRatio) {
     _selectedAspectRatio.value = aspectRatio
+    if (aspectRatio == FilmAspectRatio.NATIVE || aspectRatio == FilmAspectRatio.SQUARE_6X6) {
+      _swapAspectOrientation.value = false
+    }
+  }
+
+  fun toggleSwapAspectOrientation() {
+    _swapAspectOrientation.value = !_swapAspectOrientation.value
   }
 
   fun navigateTo(route: HalideRoute) {
@@ -113,6 +123,7 @@ class HalideViewModel(application: Application) : AndroidViewModel(application) 
         opticalFilter = _selectedOpticalFilter.value,
         filmFormat = _selectedFilmFormat.value,
         aspectRatio = _selectedAspectRatio.value,
+        swapAspectOrientation = _swapAspectOrientation.value,
         iso = result.iso,
         shutterNs = result.shutterNs,
         evBias = result.evBias,

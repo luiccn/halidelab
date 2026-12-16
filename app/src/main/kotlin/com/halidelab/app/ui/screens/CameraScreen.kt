@@ -134,6 +134,7 @@ fun CameraScreen(viewModel: HalideViewModel) {
   val selectedOpticalFilter by viewModel.selectedOpticalFilter.collectAsState()
   val selectedFilmFormat by viewModel.selectedFilmFormat.collectAsState()
   val selectedAspectRatio by viewModel.selectedAspectRatio.collectAsState()
+  val swapAspectOrientation by viewModel.swapAspectOrientation.collectAsState()
   val frames by viewModel.frames.collectAsState()
   val livePreviews by viewModel.livePreviews.collectAsState()
   val imageVersion by viewModel.imageVersion.collectAsState()
@@ -372,164 +373,194 @@ fun CameraScreen(viewModel: HalideViewModel) {
       contentAlignment = Alignment.Center,
     ) {
       if (hasCameraPermission) {
-        AndroidView(
-          factory = { ctx ->
-            TextureView(ctx).apply {
-              surfaceTextureListener = object : TextureView.SurfaceTextureListener {
-                override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) {
-                  activeSurfaceTexture = st
-                  cameraController.start(st)
-                }
+        val isHeldLandscape = hud.deviceRotationDegrees == 90 || hud.deviceRotationDegrees == 270
+        val previewRatio = hud.previewAspectRatio.coerceIn(0.5f, 1.8f)
 
-                override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) = Unit
-                override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
-                  activeSurfaceTexture = null
-                  cameraController.stop()
-                  return true
-                }
-
-                override fun onSurfaceTextureUpdated(st: SurfaceTexture) = Unit
-              }
-            }
-          },
-          update = { tv ->
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-              if (liveFilmPreview) {
-                runCatching {
-                  tv.setRenderEffect(LiveFilmViewfinderShader.createRenderEffect(selectedStock, selectedOpticalFilter))
-                }.onFailure { tv.setRenderEffect(null) }
-              } else {
-                tv.setRenderEffect(null)
-              }
-            }
-          },
+        // Lock TextureView + Optical Crop Frame Lines to exact sensor preview aspect ratio (zero stretching!)
+        Box(
           modifier = Modifier
+            .aspectRatio(previewRatio)
             .fillMaxSize()
-            .pointerInput(hud.isOpen) {
-              detectTransformGestures { _, _, zoomChange, _ ->
-                if (kotlin.math.abs(zoomChange - 1f) > 0.004f) {
-                  isPinchingZoom = true
-                  val nextZoom = (currentZoomState * zoomChange).coerceIn(minZoomState, maxZoomState)
-                  cameraController.setZoomRatio(nextZoom)
+            .onSizeChanged { viewfinderSize = it },
+          contentAlignment = Alignment.Center,
+        ) {
+          AndroidView(
+            factory = { ctx ->
+              TextureView(ctx).apply {
+                surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                  override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) {
+                    activeSurfaceTexture = st
+                    cameraController.start(st)
+                  }
+
+                  override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) = Unit
+                  override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
+                    activeSurfaceTexture = null
+                    cameraController.stop()
+                    return true
+                  }
+
+                  override fun onSurfaceTextureUpdated(st: SurfaceTexture) = Unit
                 }
               }
-            }
-            .pointerInput(hud.isOpen) {
-              detectTapGestures(
-                onTap = { offset ->
-                  isPinchingZoom = false
-                  val nx = (offset.x / viewfinderSize.width.coerceAtLeast(1)).coerceIn(0f, 1f)
-                  val ny = (offset.y / viewfinderSize.height.coerceAtLeast(1)).coerceIn(0f, 1f)
-                  focusPoint = offset
-                  cameraController.tapToFocusAndMeter(nx, ny, lock = false)
-                },
-                onLongPress = { offset ->
-                  isPinchingZoom = false
-                  val nx = (offset.x / viewfinderSize.width.coerceAtLeast(1)).coerceIn(0f, 1f)
-                  val ny = (offset.y / viewfinderSize.height.coerceAtLeast(1)).coerceIn(0f, 1f)
-                  focusPoint = offset
-                  cameraController.tapToFocusAndMeter(nx, ny, lock = true)
-                },
-              )
             },
-        )
+            update = { tv ->
+              if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                if (liveFilmPreview) {
+                  runCatching {
+                    tv.setRenderEffect(LiveFilmViewfinderShader.createRenderEffect(selectedStock, selectedOpticalFilter))
+                  }.onFailure { tv.setRenderEffect(null) }
+                } else {
+                  tv.setRenderEffect(null)
+                }
+              }
+            },
+            modifier = Modifier
+              .fillMaxSize()
+              .pointerInput(hud.isOpen) {
+                detectTransformGestures { _, _, zoomChange, _ ->
+                  if (kotlin.math.abs(zoomChange - 1f) > 0.004f) {
+                    isPinchingZoom = true
+                    val nextZoom = (currentZoomState * zoomChange).coerceIn(minZoomState, maxZoomState)
+                    cameraController.setZoomRatio(nextZoom)
+                  }
+                }
+              }
+              .pointerInput(hud.isOpen) {
+                detectTapGestures(
+                  onTap = { offset ->
+                    isPinchingZoom = false
+                    val nx = (offset.x / viewfinderSize.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                    val ny = (offset.y / viewfinderSize.height.coerceAtLeast(1)).coerceIn(0f, 1f)
+                    focusPoint = offset
+                    cameraController.tapToFocusAndMeter(nx, ny, lock = false)
+                  },
+                  onLongPress = { offset ->
+                    isPinchingZoom = false
+                    val nx = (offset.x / viewfinderSize.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                    val ny = (offset.y / viewfinderSize.height.coerceAtLeast(1)).coerceIn(0f, 1f)
+                    focusPoint = offset
+                    cameraController.tapToFocusAndMeter(nx, ny, lock = true)
+                  },
+                )
+              },
+          )
 
-        // Panoramic / Aspect Ratio Letterbox Mask + Composition Grid + Electronic Horizon Level
-        Canvas(modifier = Modifier.fillMaxSize()) {
-          val w = size.width
-          val h = size.height
+          // Orientation-Aware Sensor-Maximizing Panoramic Crop Mask + Grid + Horizon Level
+          Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
 
-          // Compute active crop rectangle (full viewfinder for NATIVE 4:3, letterboxed for XPAN/2.39/16:9/1:1/3:2)
-          var cLeft = 0f
-          var cTop = 0f
-          var cW = w
-          var cH = h
-          val baseRatio = selectedAspectRatio.ratioLongToShort
-          if (baseRatio != null) {
-            val targetRatio = if (selectedAspectRatio.alwaysHorizontal || w >= h) baseRatio else 1f / baseRatio
-            val curRatio = w / h.coerceAtLeast(1f)
-            if (curRatio > targetRatio) {
-              cH = h
-              cW = (h * targetRatio).coerceIn(16f, w)
-              cLeft = (w - cW) * 0.5f
-            } else {
-              cW = w
-              cH = (w / targetRatio).coerceIn(16f, h)
-              cTop = (h - cH) * 0.5f
+            // On a portrait-locked 3:4 viewfinder, `h` is ALWAYS the sensor's 4000px long edge!
+            // - swapAspectOrientation == false (MAX SENSOR): aligns aspect ratio's long side with sensor long edge (`h`),
+            //   maximizing sensor pixels (+78%!) vertically (24:65 / 9:16 / 2:3) AND horizontally (65:24 / 16:9 / 3:2) when held sideways!
+            // - swapAspectOrientation == true (CROSS-CROP): aligns along sensor short edge (`w`) for one-handed horizontal strip.
+            var cLeft = 0f
+            var cTop = 0f
+            var cW = w
+            var cH = h
+            val baseRatio = selectedAspectRatio.ratioLongToShort
+            if (baseRatio != null) {
+              val sensorBoxIsTall = h >= w
+              val useTallBox = if (swapAspectOrientation) !sensorBoxIsTall else sensorBoxIsTall
+              val targetWOverH = if (useTallBox) (1f / baseRatio) else baseRatio
+              val curWOverH = w / h.coerceAtLeast(1f)
+              if (curWOverH > targetWOverH) {
+                cH = h
+                cW = (h * targetWOverH).coerceIn(16f, w)
+                cLeft = (w - cW) * 0.5f
+              } else {
+                cW = w
+                cH = (w / targetWOverH).coerceIn(16f, h)
+                cTop = (h - cH) * 0.5f
+              }
+            }
+            val cRight = cLeft + cW
+            val cBottom = cTop + cH
+
+            if (selectedAspectRatio != FilmAspectRatio.NATIVE) {
+              val maskColor = Color(0xD9070709)
+              if (cTop > 0.5f) {
+                drawRect(maskColor, topLeft = Offset(0f, 0f), size = Size(w, cTop))
+                drawRect(maskColor, topLeft = Offset(0f, cBottom), size = Size(w, h - cBottom))
+              }
+              if (cLeft > 0.5f) {
+                drawRect(maskColor, topLeft = Offset(0f, cTop), size = Size(cLeft, cH))
+                drawRect(maskColor, topLeft = Offset(cRight, cTop), size = Size(w - cRight, cH))
+              }
+              val frameStroke = if (selectedAspectRatio == FilmAspectRatio.XPAN_65_24) {
+                SafelightAmber.copy(alpha = 0.85f)
+              } else {
+                SilverCream.copy(alpha = 0.72f)
+              }
+              drawRect(frameStroke, topLeft = Offset(cLeft, cTop), size = Size(cW, cH), style = Stroke(width = 1.6f))
+              val tick = 16f
+              val cornerCol = SafelightAmber
+              drawLine(cornerCol, Offset(cLeft, cTop), Offset(cLeft + tick, cTop), strokeWidth = 3f)
+              drawLine(cornerCol, Offset(cLeft, cTop), Offset(cLeft, cTop + tick), strokeWidth = 3f)
+              drawLine(cornerCol, Offset(cRight - tick, cTop), Offset(cRight, cTop), strokeWidth = 3f)
+              drawLine(cornerCol, Offset(cRight, cTop), Offset(cRight, cTop + tick), strokeWidth = 3f)
+              drawLine(cornerCol, Offset(cLeft, cBottom), Offset(cLeft + tick, cBottom), strokeWidth = 3f)
+              drawLine(cornerCol, Offset(cLeft, cBottom - tick), Offset(cLeft, cBottom), strokeWidth = 3f)
+              drawLine(cornerCol, Offset(cRight - tick, cBottom), Offset(cRight, cBottom), strokeWidth = 3f)
+              drawLine(cornerCol, Offset(cRight, cBottom - tick), Offset(cRight, cBottom), strokeWidth = 3f)
+            }
+
+            if (gridMode == 1) {
+              val strokeColor = Color.White.copy(alpha = 0.16f)
+              drawLine(strokeColor, Offset(cLeft + cW / 3f, cTop), Offset(cLeft + cW / 3f, cBottom), strokeWidth = 1f)
+              drawLine(strokeColor, Offset(cLeft + 2f * cW / 3f, cTop), Offset(cLeft + 2f * cW / 3f, cBottom), strokeWidth = 1f)
+              drawLine(strokeColor, Offset(cLeft, cTop + cH / 3f), Offset(cRight, cTop + cH / 3f), strokeWidth = 1f)
+              drawLine(strokeColor, Offset(cLeft, cTop + 2f * cH / 3f), Offset(cRight, cTop + 2f * cH / 3f), strokeWidth = 1f)
+            } else if (gridMode == 2) {
+              val strokeColor = SafelightAmber.copy(alpha = 0.18f)
+              val phi1 = 0.382f
+              val phi2 = 0.618f
+              drawLine(strokeColor, Offset(cLeft + cW * phi1, cTop), Offset(cLeft + cW * phi1, cBottom), strokeWidth = 1f)
+              drawLine(strokeColor, Offset(cLeft + cW * phi2, cTop), Offset(cLeft + cW * phi2, cBottom), strokeWidth = 1f)
+              drawLine(strokeColor, Offset(cLeft, cTop + cH * phi1), Offset(cRight, cTop + cH * phi1), strokeWidth = 1f)
+              drawLine(strokeColor, Offset(cLeft, cTop + cH * phi2), Offset(cRight, cTop + cH * phi2), strokeWidth = 1f)
+            }
+
+            val cx = cLeft + cW / 2f
+            val cy = cTop + cH / 2f
+            drawCircle(Color.White.copy(alpha = 0.16f), radius = 14f, center = Offset(cx, cy), style = Stroke(width = 1f))
+
+            if (showHorizonLevel) {
+              val isLevel = abs(rollDegrees) <= 1.5f
+              val levelCol = if (isLevel) Color(0xFF4ADE80).copy(alpha = 0.88f) else SafelightAmber.copy(alpha = 0.65f)
+              val rad = Math.toRadians((-rollDegrees).toDouble())
+              val dx = (cos(rad) * 58.0).toFloat()
+              val dy = (sin(rad) * 58.0).toFloat()
+              val innerDx = (cos(rad) * 20.0).toFloat()
+              val innerDy = (sin(rad) * 20.0).toFloat()
+              drawLine(Color.White.copy(alpha = 0.35f), Offset(cx - 72f, cy), Offset(cx - 62f, cy), strokeWidth = 1.5f)
+              drawLine(Color.White.copy(alpha = 0.35f), Offset(cx + 62f, cy), Offset(cx + 72f, cy), strokeWidth = 1.5f)
+              drawLine(levelCol, Offset(cx - dx, cy - dy), Offset(cx - innerDx, cy - innerDy), strokeWidth = if (isLevel) 2.5f else 1.8f)
+              drawLine(levelCol, Offset(cx + innerDx, cy + innerDy), Offset(cx + dx, cy + dy), strokeWidth = if (isLevel) 2.5f else 1.8f)
             }
           }
-          val cRight = cLeft + cW
-          val cBottom = cTop + cH
 
-          // Matte darkroom letterbox masks outside the active film frame
-          if (selectedAspectRatio != FilmAspectRatio.NATIVE) {
-            val maskColor = Color(0xD9070709)
-            if (cTop > 0.5f) {
-              drawRect(maskColor, topLeft = Offset(0f, 0f), size = Size(w, cTop))
-              drawRect(maskColor, topLeft = Offset(0f, cBottom), size = Size(w, h - cBottom))
-            }
-            if (cLeft > 0.5f) {
-              drawRect(maskColor, topLeft = Offset(0f, cTop), size = Size(cLeft, cH))
-              drawRect(maskColor, topLeft = Offset(cRight, cTop), size = Size(w - cRight, cH))
-            }
-            // Crisp Hasselblad XPan-style bright frame border + corner L-brackets
-            val frameStroke = if (selectedAspectRatio == FilmAspectRatio.XPAN_65_24) {
-              SafelightAmber.copy(alpha = 0.85f)
-            } else {
-              SilverCream.copy(alpha = 0.72f)
-            }
-            drawRect(frameStroke, topLeft = Offset(cLeft, cTop), size = Size(cW, cH), style = Stroke(width = 1.6f))
-            val tick = 16f
-            val cornerCol = SafelightAmber
-            drawLine(cornerCol, Offset(cLeft, cTop), Offset(cLeft + tick, cTop), strokeWidth = 3f)
-            drawLine(cornerCol, Offset(cLeft, cTop), Offset(cLeft, cTop + tick), strokeWidth = 3f)
-            drawLine(cornerCol, Offset(cRight - tick, cTop), Offset(cRight, cTop), strokeWidth = 3f)
-            drawLine(cornerCol, Offset(cRight, cTop), Offset(cRight, cTop + tick), strokeWidth = 3f)
-            drawLine(cornerCol, Offset(cLeft, cBottom), Offset(cLeft + tick, cBottom), strokeWidth = 3f)
-            drawLine(cornerCol, Offset(cLeft, cBottom - tick), Offset(cLeft, cBottom), strokeWidth = 3f)
-            drawLine(cornerCol, Offset(cRight - tick, cBottom), Offset(cRight, cBottom), strokeWidth = 3f)
-            drawLine(cornerCol, Offset(cRight, cBottom - tick), Offset(cRight, cBottom), strokeWidth = 3f)
-          }
-
-          // Composition grid constrained cleanly INSIDE the active panoramic/crop frame
-          if (gridMode == 1) {
-            val strokeColor = Color.White.copy(alpha = 0.16f)
-            drawLine(strokeColor, Offset(cLeft + cW / 3f, cTop), Offset(cLeft + cW / 3f, cBottom), strokeWidth = 1f)
-            drawLine(strokeColor, Offset(cLeft + 2f * cW / 3f, cTop), Offset(cLeft + 2f * cW / 3f, cBottom), strokeWidth = 1f)
-            drawLine(strokeColor, Offset(cLeft, cTop + cH / 3f), Offset(cRight, cTop + cH / 3f), strokeWidth = 1f)
-            drawLine(strokeColor, Offset(cLeft, cTop + 2f * cH / 3f), Offset(cRight, cTop + 2f * cH / 3f), strokeWidth = 1f)
-          } else if (gridMode == 2) {
-            val strokeColor = SafelightAmber.copy(alpha = 0.18f)
-            val phi1 = 0.382f
-            val phi2 = 0.618f
-            drawLine(strokeColor, Offset(cLeft + cW * phi1, cTop), Offset(cLeft + cW * phi1, cBottom), strokeWidth = 1f)
-            drawLine(strokeColor, Offset(cLeft + cW * phi2, cTop), Offset(cLeft + cW * phi2, cBottom), strokeWidth = 1f)
-            drawLine(strokeColor, Offset(cLeft, cTop + cH * phi1), Offset(cRight, cTop + cH * phi1), strokeWidth = 1f)
-            drawLine(strokeColor, Offset(cLeft, cTop + cH * phi2), Offset(cRight, cTop + cH * phi2), strokeWidth = 1f)
-          }
-
-          // Center ground-glass micro crosshair
-          val cx = cLeft + cW / 2f
-          val cy = cTop + cH / 2f
-          drawCircle(Color.White.copy(alpha = 0.16f), radius = 14f, center = Offset(cx, cy), style = Stroke(width = 1f))
-
-          // Electronic Horizon Spirit Level
-          if (showHorizonLevel) {
-            val isLevel = abs(rollDegrees) <= 1.5f
-            val levelCol = if (isLevel) Color(0xFF4ADE80).copy(alpha = 0.88f) else SafelightAmber.copy(alpha = 0.65f)
-            val rad = Math.toRadians((-rollDegrees).toDouble())
-            val dx = (cos(rad) * 58.0).toFloat()
-            val dy = (sin(rad) * 58.0).toFloat()
-            val innerDx = (cos(rad) * 20.0).toFloat()
-            val innerDy = (sin(rad) * 20.0).toFloat()
-            drawLine(Color.White.copy(alpha = 0.35f), Offset(cx - 72f, cy), Offset(cx - 62f, cy), strokeWidth = 1.5f)
-            drawLine(Color.White.copy(alpha = 0.35f), Offset(cx + 62f, cy), Offset(cx + 72f, cy), strokeWidth = 1.5f)
-            drawLine(levelCol, Offset(cx - dx, cy - dy), Offset(cx - innerDx, cy - innerDy), strokeWidth = if (isLevel) 2.5f else 1.8f)
-            drawLine(levelCol, Offset(cx + innerDx, cy + innerDy), Offset(cx + dx, cy + dy), strokeWidth = if (isLevel) 2.5f else 1.8f)
+          // Focus / Metering reticle aligned directly to sensor coordinates
+          focusPoint?.let { pt ->
+            val reticleColor = if (hud.aeAfLocked) SafelightAmber else SilverCream
+            val reticlePx = with(LocalDensity.current) { 64.dp.toPx() }
+            Box(
+              modifier = Modifier
+                .align(Alignment.TopStart)
+                .offset {
+                  IntOffset(
+                    (pt.x - reticlePx / 2f).roundToInt(),
+                    (pt.y - reticlePx / 2f).roundToInt(),
+                  )
+                }
+                .size(64.dp)
+                .border(1.5.dp, reticleColor, RoundedCornerShape(4.dp)),
+            )
           }
         }
 
-        // Top-Left Aspect Ratio / Panoramic Crop Pill + Expandable Selector Bar
+        // Top-Left Aspect Ratio / Orientation-Aware Panoramic Crop Pill + Max/Flip Toggle
         Column(
           modifier = Modifier
             .align(Alignment.TopStart)
@@ -537,7 +568,7 @@ fun CameraScreen(viewModel: HalideViewModel) {
           verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
           Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
             verticalAlignment = Alignment.CenterVertically,
           ) {
             Box(
@@ -559,14 +590,27 @@ fun CameraScreen(viewModel: HalideViewModel) {
                 .padding(horizontal = 8.dp, vertical = 4.dp),
             ) {
               Text(
-                text = if (selectedAspectRatio.viewfinderBadge.isNotEmpty()) {
-                  selectedAspectRatio.viewfinderBadge
-                } else {
-                  "4:3"
-                },
+                text = selectedAspectRatio.badgeFor(isHeldLandscape, swapAspectOrientation),
                 style = MaterialTheme.typography.labelSmall,
                 color = if (selectedAspectRatio != FilmAspectRatio.NATIVE || showAspectPicker) ObsidianBg else SilverCream,
               )
+            }
+
+            if (selectedAspectRatio != FilmAspectRatio.NATIVE && selectedAspectRatio != FilmAspectRatio.SQUARE_6X6) {
+              Box(
+                modifier = Modifier
+                  .clip(RoundedCornerShape(6.dp))
+                  .background(if (swapAspectOrientation) CyanShadow.copy(alpha = 0.85f) else ObsidianBg.copy(alpha = 0.76f))
+                  .border(1.dp, if (swapAspectOrientation) CyanShadow else DarkroomBorder, RoundedCornerShape(6.dp))
+                  .clickable { viewModel.toggleSwapAspectOrientation() }
+                  .padding(horizontal = 6.dp, vertical = 4.dp),
+              ) {
+                Text(
+                  text = if (swapAspectOrientation) "↻ CROP" else "MAX",
+                  style = MaterialTheme.typography.labelSmall,
+                  color = if (swapAspectOrientation) ObsidianBg else Color(0xFF4ADE80),
+                )
+              }
             }
           }
 
@@ -657,24 +701,6 @@ fun CameraScreen(viewModel: HalideViewModel) {
               color = if (showHorizonLevel) SilverCream else FilmMist,
             )
           }
-        }
-
-        // Focus / Metering reticle
-        focusPoint?.let { pt ->
-          val reticleColor = if (hud.aeAfLocked) SafelightAmber else SilverCream
-          val reticlePx = with(LocalDensity.current) { 64.dp.toPx() }
-          Box(
-            modifier = Modifier
-              .align(Alignment.TopStart)
-              .offset {
-                IntOffset(
-                  (pt.x - reticlePx / 2f).roundToInt(),
-                  (pt.y - reticlePx / 2f).roundToInt(),
-                )
-              }
-              .size(64.dp)
-              .border(1.5.dp, reticleColor, RoundedCornerShape(4.dp)),
-          )
         }
 
         // AE/AF Lock badge (tap to release)

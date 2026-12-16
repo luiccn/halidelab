@@ -36,16 +36,23 @@ class Tiff32WriterAndLinearImageTest {
   }
 
   @Test
-  fun panoramicXpanAndSquareAspectCropsPreserveRatioAndData() {
+  fun panoramicXpanAndSquareAspectCropsMaximizeSensorUsageAndAllowSwap() {
     val portrait = LinearImage(120, 160, FloatArray(120 * 160 * 3) { 0.18f })
-    val xpanFromPortrait = portrait.centerCropAspectRatio(FilmAspectRatio.XPAN_65_24)
-    assertEquals(120, xpanFromPortrait.width)
-    assertEquals(44, xpanFromPortrait.height) // 120 / (65/24) = 44.3 -> 44
+    // Default (MAX SENSOR): aligns XPan long side with portrait 160px long edge -> 59x160 (+78% pixels!)
+    val xpanMaxFromPortrait = portrait.centerCropAspectRatio(FilmAspectRatio.XPAN_65_24, swapOrientation = false)
+    assertEquals(59, xpanMaxFromPortrait.width)
+    assertEquals(160, xpanMaxFromPortrait.height)
 
+    // Explicit swap (CROSS-CROP): horizontal XPan strip from vertical capture -> 120x44
+    val xpanCrossFromPortrait = portrait.centerCropAspectRatio(FilmAspectRatio.XPAN_65_24, swapOrientation = true)
+    assertEquals(120, xpanCrossFromPortrait.width)
+    assertEquals(44, xpanCrossFromPortrait.height)
+
+    // Landscape capture (MAX SENSOR): aligns XPan long side with 160px wide edge -> 160x59
     val landscape = LinearImage(160, 120, FloatArray(160 * 120 * 3) { 0.18f })
-    val xpanFromLandscape = landscape.centerCropAspectRatio(FilmAspectRatio.XPAN_65_24)
-    assertEquals(160, xpanFromLandscape.width)
-    assertEquals(59, xpanFromLandscape.height) // 160 / (65/24) = 59.08 -> 59
+    val xpanMaxFromLandscape = landscape.centerCropAspectRatio(FilmAspectRatio.XPAN_65_24, swapOrientation = false)
+    assertEquals(160, xpanMaxFromLandscape.width)
+    assertEquals(59, xpanMaxFromLandscape.height)
 
     val square = portrait.centerCropAspectRatio(FilmAspectRatio.SQUARE_6X6)
     assertEquals(120, square.width)

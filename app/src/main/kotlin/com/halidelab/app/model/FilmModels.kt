@@ -32,16 +32,23 @@ enum class EmulsionProcess {
 enum class FilmAspectRatio(
   val label: String,
   val shortLabel: String,
-  val viewfinderBadge: String,
+  val landscapeBadge: String,
+  val portraitBadge: String,
   val ratioLongToShort: Float?,
-  val alwaysHorizontal: Boolean = false,
 ) {
-  NATIVE("Native Sensor (4:3)", "4:3", "", null, false),
-  CLASSIC_35MM("35mm Classic (3:2)", "3:2", "35MM · 3:2", 1.5f, false),
-  SQUARE_6X6("Medium Format 6×6 (1:1)", "1:1", "6×6 · 1:1", 1.0f, false),
-  CINEMA_16_9("Widescreen (16:9)", "16:9", "CINE · 16:9", 16f / 9f, true),
-  CINEMASCOPE_239("CinemaScope (2.39:1)", "2.39", "SCOPE · 2.39:1", 2.39f, true),
-  XPAN_65_24("XPan Panoramic (65:24)", "XPAN", "XPAN · 65:24", 65f / 24f, true),
+  NATIVE("Native Sensor (4:3)", "4:3", "4:3", "3:4", null),
+  CLASSIC_35MM("35mm Classic (3:2)", "3:2", "35MM · 3:2", "35MM · 2:3", 1.5f),
+  SQUARE_6X6("Medium Format 6×6 (1:1)", "1:1", "6×6 · 1:1", "6×6 · 1:1", 1.0f),
+  CINEMA_16_9("Widescreen (16:9)", "16:9", "CINE · 16:9", "VERT · 9:16", 16f / 9f),
+  CINEMASCOPE_239("CinemaScope (2.39:1)", "2.39", "SCOPE · 2.39:1", "VERT · 1:2.39", 2.39f),
+  XPAN_65_24("XPan Panoramic (65:24)", "XPAN", "XPAN · 65:24", "XPAN · 24:65", 65f / 24f);
+
+  fun badgeFor(isHeldLandscape: Boolean, swapOrientation: Boolean): String {
+    if (this == NATIVE) return if (isHeldLandscape) "4:3" else "3:4"
+    if (this == SQUARE_6X6) return landscapeBadge
+    val effectiveLandscape = if (swapOrientation) !isHeldLandscape else isHeldLandscape
+    return if (effectiveLandscape) landscapeBadge else portraitBadge
+  }
 }
 
 @Serializable
@@ -286,6 +293,7 @@ data class DevelopSettings(
   val opticalFilter: OpticalFilter = OpticalFilter.NONE,
   val filmFormat: FilmFormat = FilmFormat.FULL_FRAME_35MM,
   val aspectRatio: FilmAspectRatio = FilmAspectRatio.NATIVE,
+  val swapAspectOrientation: Boolean = false,
   val scanDensity: Float = 0.0f,
   val scanContrast: Float = 1.0f,
   val scanWarmth: Float = 0.0f,

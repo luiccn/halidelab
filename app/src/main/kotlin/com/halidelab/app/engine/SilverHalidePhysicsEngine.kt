@@ -382,7 +382,7 @@ object SilverHalidePhysicsEngine {
     baseLinear: LinearImage,
     settings: DevelopSettings,
   ): Bitmap = coroutineScope {
-    val cropped = baseLinear.centerCropAspectRatio(settings.aspectRatio)
+    val cropped = baseLinear.centerCropAspectRatio(settings.aspectRatio, settings.swapAspectOrientation)
     val w = cropped.width
     val h = cropped.height
     val stock = settings.stock

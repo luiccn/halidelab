@@ -66,6 +66,7 @@ data class CameraHudState(
   val activePhysicalId: String? = null,
   val captureResolutionLabel: String = "",
   val sensorOrientation: Int = 90,
+  val deviceRotationDegrees: Int = 0,
   val previewAspectRatio: Float = 3f / 4f,
   // Multi-lens & Zoom state
   val zoomRatio: Float = 1.0f,
@@ -152,11 +153,15 @@ class RawCameraController(private val context: Context) {
   private val orientationListener = object : OrientationEventListener(context) {
     override fun onOrientationChanged(orientation: Int) {
       if (orientation == ORIENTATION_UNKNOWN) return
-      deviceRotationDegrees = when {
+      val snapped = when {
         orientation >= 315 || orientation < 45 -> 0
         orientation in 45 until 135 -> 90
         orientation in 135 until 225 -> 180
         else -> 270
+      }
+      if (snapped != deviceRotationDegrees) {
+        deviceRotationDegrees = snapped
+        _hudState.update { it.copy(deviceRotationDegrees = snapped) }
       }
     }
   }
@@ -428,7 +433,7 @@ class RawCameraController(private val context: Context) {
     val captureFormat: Int
 
     if (bindPhysicalRaw) {
-      val physSize = targetPhys.rawSize!!
+      val physSize = targetPhys.rawSize
       captureSize = physSize
       captureFormat = ImageFormat.RAW_SENSOR
       isRawStreamActive = true

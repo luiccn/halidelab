@@ -119,16 +119,19 @@ class LinearImage(
   }
 
   /**
-   * Non-destructively center-crops the linear negative to a classic film aspect ratio
-   * (e.g., Hasselblad XPan 65:24 panoramic, 2.39:1 CinemaScope, 16:9, 6x6 square, or 3:2).
+   * Non-destructively center-crops the linear negative to a classic film aspect ratio.
+   * By default (`swapOrientation = false`), aligns the aspect ratio's long side with the
+   * sensor's long edge to MAXIMIZE sensor resolution and field of view (+78% more pixels!).
+   * Set `swapOrientation = true` to explicitly cross-crop (e.g. horizontal XPan from a vertical capture).
    */
-  fun centerCropAspectRatio(aspectRatio: FilmAspectRatio): LinearImage {
+  fun centerCropAspectRatio(
+    aspectRatio: FilmAspectRatio,
+    swapOrientation: Boolean = false,
+  ): LinearImage {
     val baseRatio = aspectRatio.ratioLongToShort ?: return this
-    val targetRatio = if (aspectRatio.alwaysHorizontal || width >= height) {
-      baseRatio
-    } else {
-      1f / baseRatio
-    }
+    val sensorIsLandscape = width >= height
+    val useLandscapeTarget = if (swapOrientation) !sensorIsLandscape else sensorIsLandscape
+    val targetRatio = if (useLandscapeTarget) baseRatio else 1f / baseRatio
     val curRatio = width.toFloat() / max(1, height).toFloat()
     if (abs(curRatio - targetRatio) < 0.015f) return this
 

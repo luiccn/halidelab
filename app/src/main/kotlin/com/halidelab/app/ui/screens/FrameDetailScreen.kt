@@ -163,11 +163,11 @@ fun FrameDetailScreen(frameId: String, viewModel: HalideViewModel) {
   }
 
   // Keep raw comparison bitmap matched to the current draft aspect crop while editing
-  LaunchedEffect(isEditing, editBaseLinear, draft.aspectRatio) {
+  LaunchedEffect(isEditing, editBaseLinear, draft.aspectRatio, draft.swapAspectOrientation) {
     val base = editBaseLinear
     if (!isEditing || base == null) return@LaunchedEffect
     editRawCompareBitmap = withContext(Dispatchers.Default) {
-      base.centerCropAspectRatio(draft.aspectRatio).toDisplayBitmap()
+      base.centerCropAspectRatio(draft.aspectRatio, draft.swapAspectOrientation).toDisplayBitmap()
     }
   }
 
@@ -557,7 +557,29 @@ fun FrameDetailScreen(frameId: String, viewModel: HalideViewModel) {
             }
 
             1 -> {
-              Text("ASPECT RATIO & PANORAMIC CROP", style = MaterialTheme.typography.labelSmall, color = CyanShadow)
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+              ) {
+                Text("ASPECT RATIO & PANORAMIC CROP", style = MaterialTheme.typography.labelSmall, color = CyanShadow)
+                if (draft.aspectRatio != FilmAspectRatio.NATIVE && draft.aspectRatio != FilmAspectRatio.SQUARE_6X6) {
+                  Box(
+                    modifier = Modifier
+                      .clip(RoundedCornerShape(6.dp))
+                      .background(if (draft.swapAspectOrientation) SafelightAmber else DarkroomElevated)
+                      .border(1.dp, if (draft.swapAspectOrientation) SafelightAmber else DarkroomBorder, RoundedCornerShape(6.dp))
+                      .clickable { draft = draft.copy(swapAspectOrientation = !draft.swapAspectOrientation) }
+                      .padding(horizontal = 8.dp, vertical = 3.dp),
+                  ) {
+                    Text(
+                      text = if (draft.swapAspectOrientation) "CROSS-CROP ↻" else "MAX SENSOR ↻",
+                      style = MaterialTheme.typography.labelSmall,
+                      color = if (draft.swapAspectOrientation) ObsidianBg else SilverCream,
+                    )
+                  }
+                }
+              }
               Spacer(Modifier.height(6.dp))
               Row(horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth()) {
                 FilmAspectRatio.entries.forEach { ar ->
@@ -568,7 +590,10 @@ fun FrameDetailScreen(frameId: String, viewModel: HalideViewModel) {
                       .clip(RoundedCornerShape(8.dp))
                       .background(if (sel) SafelightAmber else ObsidianBg)
                       .border(1.dp, if (sel) SafelightAmber else DarkroomBorder, RoundedCornerShape(8.dp))
-                      .clickable { draft = draft.copy(aspectRatio = ar) }
+                      .clickable {
+                        val resetSwap = ar == FilmAspectRatio.NATIVE || ar == FilmAspectRatio.SQUARE_6X6
+                        draft = draft.copy(aspectRatio = ar, swapAspectOrientation = if (resetSwap) false else draft.swapAspectOrientation)
+                      }
                       .padding(vertical = 8.dp),
                     contentAlignment = Alignment.Center,
                   ) {
