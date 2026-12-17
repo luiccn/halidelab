@@ -20,10 +20,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -73,7 +73,7 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk "HalideLab-${{ steps.ver.outputs.tag }}-android-debug.apk"
 
       - name: Upload Android APK artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: android-apk
           path: HalideLab-*.apk
@@ -83,7 +83,7 @@ jobs:
     runs-on: macos-15
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Resolve version tag
         id: ver
@@ -105,7 +105,7 @@ jobs:
           ditto -c -k --sequesterRsrc --keepParent macos/build/HalideLab.app "HalideLab-${{ steps.ver.outputs.tag }}-macos-arm64.zip"
 
       - name: Upload macOS zip artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: macos-zip
           path: HalideLab-*.zip
@@ -125,7 +125,7 @@ jobs:
           fi
 
       - name: Download artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v5
         with:
           path: release-assets
           merge-multiple: true
