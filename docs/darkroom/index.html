@@ -141,10 +141,20 @@
 
         <canvas id="mainCanvas" class="hidden max-w-full max-h-full rounded-lg shadow-2xl border border-[var(--border)]/60 cursor-crosshair"></canvas>
 
-        <!-- Busy Overlay -->
-        <div id="busyOverlay" class="hidden absolute inset-0 bg-black/60 backdrop-blur-[2px] flex items-center justify-center z-20">
-          <div class="mono text-xs px-4 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--panel)] text-amber-300 shadow-xl" id="busyText">
-            Developing in Kotlin/Wasm…
+        <!-- Busy / Progress Overlay -->
+        <div id="busyOverlay" class="hidden absolute inset-0 bg-black/70 backdrop-blur-[2px] flex items-center justify-center p-4 z-20">
+          <div class="w-full max-w-xs rounded-2xl border border-[var(--border)] bg-[var(--panel)] p-4 shadow-2xl space-y-2.5">
+            <div class="flex items-center justify-between gap-2 mono text-xs">
+              <span id="busyText" class="text-amber-300 font-semibold truncate">Developing…</span>
+              <span id="busyPct" class="text-[var(--fg)] tabular-nums shrink-0">0%</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-[var(--bg)] border border-[var(--border)] overflow-hidden">
+              <div id="busyBar" class="h-full bg-[var(--accent)] transition-all duration-150" style="width: 0%"></div>
+            </div>
+            <div class="flex items-center justify-between mono text-[10px] text-[var(--muted)]">
+              <span id="busyStage">Initializing…</span>
+              <span id="busyEta" class="tabular-nums">Elapsed 0.0s</span>
+            </div>
           </div>
         </div>
 
@@ -308,7 +318,7 @@
   <script type="module">
     import * as HalideWasm from './wasm/halidelab-engine.mjs';
 
-    const PREVIEW_MAX_EDGE = 1600;
+    const PREVIEW_MAX_EDGE = window.innerWidth < 768 ? 1100 : 1600;
     let STOCKS = [];
     let stockById = {};
     let photos = [];
@@ -342,9 +352,250 @@
       };
     }
 
-    function setBusy(on, text = 'Developing in Kotlin/Wasm…') {
+    let busyStartMs = 0;
+
+    function setBusy(on, text = 'Developing in Kotlin/Wasm…', pct = null, stage = '') {
+      const overlay = document.getElementById('busyOverlay');
+      if (on && overlay.classList.contains('hidden')) {
+        busyStartMs = performance.now();
+      }
       document.getElementById('busyText').textContent = text;
-      document.getElementById('busyOverlay').classList.toggle('hidden', !on);
+      overlay.classList.toggle('hidden', !on);
+      if (!on) return;
+      const p = pct === null ? 15 : Math.max(0, Math.min(100, Math.round(pct)));
+      document.getElementById('busyPct').textContent = `${p}%`;
+      document.getElementById('busyBar').style.width = `${p}%`;
+      if (stage) document.getElementById('busyStage').textContent = stage;
+      const elapsedSec = (performance.now() - busyStartMs) / 1000;
+      let etaText = `Elapsed ${elapsedSec.toFixed(1)}s`;
+      if (p >= 8 && p < 99 && elapsedSec > 0.05) {
+        const rem = Math.max(0.1, elapsedSec * ((100 - p) / p));
+        etaText += ` · ETA ~${rem < 1 ? rem.toFixed(1) : Math.ceil(rem)}s`;
+      }
+      document.getElementById('busyEta').textContent = etaText;
+    }
+
+    function yieldFrame() {
+      return new Promise(r => requestAnimationFrame(() => r()));
+    }
+
+    // Zero-copy Fujifilm .RAF embedded full-resolution JPEG extractor (< 1ms!)
+    function extractRafJpegFast(bytes) {
+      if (!bytes || bytes.length < 96) return null;
+      const magic = 'FUJIFILMCCD-RAW';
+      for (let i = 0; i < magic.length; i++) {
+        if (bytes[i] !== magic.charCodeAt(i)) return null;
+      }
+      const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+      const jpegOffset = dv.getUint32(84, false);
+      const jpegLen = dv.getUint32(88, false);
+      if (jpegOffset <= 0 || jpegLen <= 0 || jpegOffset + jpegLen > bytes.length) return null;
+      return bytes.subarray(jpegOffset, jpegOffset + jpegLen);
+    }
+
+    // Zero-copy largest embedded JPEG preview scanner for compressed DNG / ARW / NEF / CR2
+    function extractEmbeddedJpegFast(bytes) {
+      if (!bytes || bytes.length < 1024) return null;
+      let bestStart = -1, bestLen = 0;
+      const limit = Math.min(bytes.length - 4, 14 * 1024 * 1024);
+      for (let i = 12; i < limit; i++) {
+        if (bytes[i] === 0xFF && bytes[i + 1] === 0xD8 && bytes[i + 2] === 0xFF) {
+          // Find matching EOI (FF D9)
+          let j = i + 3;
+          while (j < bytes.length - 1) {
+            if (bytes[j] === 0xFF && bytes[j + 1] === 0xD9) {
+              const len = j + 2 - i;
+              if (len > bestLen && len > 25000) {
+                bestStart = i; bestLen = len;
+              }
+              i = j + 1;
+              break;
+            }
+            j++;
+          }
+        }
+      }
+      return bestStart >= 0 ? bytes.subarray(bestStart, bestStart + bestLen) : null;
+    }
+
+    // Fast chunked uncompressed Bayer DNG decoder in JS with live progress + ETA
+    async function decodeUncompressedDngFast(bytes, maxEdge, onProgress) {
+      if (!bytes || bytes.length < 16) return null;
+      const le = bytes[0] === 0x49 && bytes[1] === 0x49;
+      const be = bytes[0] === 0x4D && bytes[1] === 0x4D;
+      if (!le && !be) return null;
+      const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+      if (dv.getUint16(2, le) !== 42) return null;
+      const ifd0Off = dv.getUint32(4, le);
+      if (ifd0Off <= 0 || ifd0Off >= bytes.length) return null;
+
+      function readIfd(off) {
+        const info = { w: 0, h: 0, bps: 0, comp: 1, photo: 0, orient: 1, strips: [], rps: 0, tw: 0, th: 0, tiles: [], subIfds: [], cfa: [0,1,1,2], bl: [0,0,0,0], wl: 0, asn: [1,1,1], cm1: null, model: '' };
+        if (off + 2 > bytes.length) return info;
+        const cnt = dv.getUint16(off, le);
+        let p = off + 2;
+        const rScalar = (t, vo) => t === 1 ? dv.getUint8(vo) : t === 3 ? dv.getUint16(vo, le) : dv.getUint32(vo, le);
+        const rInts = (t, c, vo) => {
+          if (c <= 0 || c > 100000) return [];
+          const es = t === 1 ? 1 : t === 3 ? 2 : 4;
+          const base = c * es <= 4 ? vo : dv.getUint32(vo, le);
+          if (base < 0 || base + c * es > bytes.length) return [];
+          const a = new Array(c);
+          for (let k = 0; k < c; k++) a[k] = t === 1 ? dv.getUint8(base + k) : t === 3 ? dv.getUint16(base + k * 2, le) : dv.getUint32(base + k * 4, le);
+          return a;
+        };
+        const rFloats = (t, c, vo) => {
+          if (c <= 0 || c > 64) return [];
+          const es = t === 1 ? 1 : t === 3 ? 2 : (t === 5 || t === 10) ? 8 : 4;
+          const base = c * es <= 4 ? vo : dv.getUint32(vo, le);
+          if (base < 0 || base + c * es > bytes.length) return [];
+          const a = new Array(c);
+          for (let k = 0; k < c; k++) {
+            if (t === 5) { const n = dv.getUint32(base + k * 8, le), d = dv.getUint32(base + k * 8 + 4, le); a[k] = d ? n / d : 0; }
+            else if (t === 10) { const n = dv.getInt32(base + k * 8, le), d = dv.getInt32(base + k * 8 + 4, le); a[k] = d ? n / d : 0; }
+            else if (t === 3) a[k] = dv.getUint16(base + k * 2, le);
+            else if (t === 1) a[k] = dv.getUint8(base + k);
+            else a[k] = dv.getUint32(base + k * 4, le);
+          }
+          return a;
+        };
+        for (let i = 0; i < cnt; i++, p += 12) {
+          if (p + 12 > bytes.length) break;
+          const tag = dv.getUint16(p, le), type = dv.getUint16(p + 2, le), c = dv.getUint32(p + 4, le), vo = p + 8;
+          if (tag === 256) info.w = rScalar(type, vo);
+          else if (tag === 257) info.h = rScalar(type, vo);
+          else if (tag === 258) info.bps = rScalar(type, vo);
+          else if (tag === 259) info.comp = rScalar(type, vo);
+          else if (tag === 262) info.photo = rScalar(type, vo);
+          else if (tag === 272) {
+            const so = c <= 4 ? vo : dv.getUint32(vo, le);
+            if (so >= 0 && so < bytes.length) info.model = new TextDecoder().decode(bytes.subarray(so, Math.min(bytes.length, so + c))).replace(/\0.*$/, '').trim();
+          }
+          else if (tag === 273) info.strips = rInts(type, c, vo);
+          else if (tag === 274) info.orient = rScalar(type, vo);
+          else if (tag === 278) info.rps = rScalar(type, vo);
+          else if (tag === 322) info.tw = rScalar(type, vo);
+          else if (tag === 323) info.th = rScalar(type, vo);
+          else if (tag === 324) info.tiles = rInts(type, c, vo);
+          else if (tag === 330) info.subIfds = rInts(type, c, vo);
+          else if (tag === 33422) { const a = rInts(type, c, vo); if (a.length >= 4) info.cfa = a.slice(0, 4); }
+          else if (tag === 50714) { const a = rFloats(type, c, vo); if (a.length) info.bl = a; }
+          else if (tag === 50717) { const a = rFloats(type, c, vo); if (a.length) info.wl = a[0]; }
+          else if (tag === 50721) { const a = rFloats(type, c, vo); if (a.length === 9) info.cm1 = a; }
+          else if (tag === 50728) { const a = rFloats(type, c, vo); if (a.length >= 3) info.asn = a.slice(0, 3); }
+        }
+        return info;
+      }
+
+      const ifd0 = readIfd(ifd0Off);
+      let rawIfd = ifd0;
+      if (ifd0.photo !== 32803 && ifd0.subIfds.length) {
+        for (const so of ifd0.subIfds) {
+          const sub = readIfd(so);
+          if (sub.photo === 32803 && sub.w > 0 && sub.h > 0) { rawIfd = sub; break; }
+        }
+      }
+      if (rawIfd.photo !== 32803 || rawIfd.comp !== 1) return null;
+      const { w, h, bps } = rawIfd;
+      if (w < 8 || h < 8 || ![8, 10, 12, 14, 16].includes(bps)) return null;
+
+      onProgress(18, `Unpacking ${bps}-bit Bayer sensor (${w}×${h})…`);
+      await yieldFrame();
+
+      const bayer = new Float32Array(w * h);
+      const unpack = (startOff, count, dst, dstOff) => {
+        if (bps === 16) {
+          let p = startOff;
+          for (let i = 0; i < count && p + 1 < bytes.length; i++, p += 2) {
+            dst[dstOff + i] = le ? (bytes[p] | (bytes[p + 1] << 8)) : ((bytes[p] << 8) | bytes[p + 1]);
+          }
+        } else if (bps === 8) {
+          for (let i = 0; i < count && startOff + i < bytes.length; i++) dst[dstOff + i] = bytes[startOff + i];
+        } else {
+          let bitPos = startOff * 8;
+          const mask = (1 << bps) - 1;
+          for (let i = 0; i < count; i++, bitPos += bps) {
+            const bi = bitPos >>> 3;
+            if (bi + 2 >= bytes.length) break;
+            const sh = 24 - (bitPos & 7) - bps;
+            const word = (bytes[bi] << 16) | (bytes[bi + 1] << 8) | bytes[bi + 2];
+            dst[dstOff + i] = (word >>> sh) & mask;
+          }
+        }
+      };
+
+      if (rawIfd.tiles.length && rawIfd.tw > 0 && rawIfd.th > 0) {
+        const tilesAcross = Math.ceil(w / rawIfd.tw);
+        const tileBuf = new Float32Array(rawIfd.tw * rawIfd.th);
+        for (let t = 0; t < rawIfd.tiles.length; t++) {
+          const tx = (t % tilesAcross) * rawIfd.tw, ty = Math.floor(t / tilesAcross) * rawIfd.th;
+          if (ty >= h) break;
+          unpack(rawIfd.tiles[t], rawIfd.tw * rawIfd.th, tileBuf, 0);
+          const cw = Math.min(rawIfd.tw, w - tx), ch = Math.min(rawIfd.th, h - ty);
+          for (let ry = 0; ry < ch; ry++) bayer.set(tileBuf.subarray(ry * rawIfd.tw, ry * rawIfd.tw + cw), (ty + ry) * w + tx);
+          if ((t & 31) === 0) { onProgress(18 + (t / rawIfd.tiles.length) * 26, `Unpacking Bayer tiles…`); await yieldFrame(); }
+        }
+      } else if (rawIfd.strips.length) {
+        const rps = rawIfd.rps > 0 ? rawIfd.rps : h;
+        let row = 0;
+        for (let s = 0; s < rawIfd.strips.length && row < h; s++) {
+          const rows = Math.min(rps, h - row);
+          unpack(rawIfd.strips[s], w * rows, bayer, row * w);
+          row += rows;
+          if ((s & 15) === 0) { onProgress(18 + (row / h) * 26, `Unpacking Bayer strips…`); await yieldFrame(); }
+        }
+      } else return null;
+
+      const white = rawIfd.wl > 1 ? rawIfd.wl : ((1 << bps) - 1);
+      const black = rawIfd.bl.some(v => v > 0) ? rawIfd.bl : ifd0.bl;
+      const cfa = rawIfd.cfa;
+      const step = Math.max(1, Math.ceil(Math.max(w, h) / maxEdge));
+      const outW = Math.max(2, Math.floor(w / step)), outH = Math.max(2, Math.floor(h / step));
+      const rgb16 = new Uint16Array(outW * outH * 3);
+
+      const asn = ifd0.asn.some(v => v !== 1) ? ifd0.asn : rawIfd.asn;
+      const wbR = asn[0] > 1e-4 ? 1 / asn[0] : 1, wbG = asn[1] > 1e-4 ? 1 / asn[1] : 1, wbB = asn[2] > 1e-4 ? 1 / asn[2] : 1;
+      const gR = wbR / Math.max(wbG, 1e-4), gB = wbB / Math.max(wbG, 1e-4);
+
+      const sb = (x, y) => {
+        const cx = x < 0 ? 0 : x >= w ? w - 1 : x;
+        const cy = y < 0 ? 0 : y >= h ? h - 1 : y;
+        const bl = black[((cy & 1) << 1 | (cx & 1)) % black.length];
+        return Math.max(0, (bayer[cy * w + cx] - bl) / Math.max(1, white - bl));
+      };
+
+      onProgress(46, `Demosaicing ${outW}×${outH} linear RGB…`);
+      await yieldFrame();
+
+      for (let oy = 0; oy < outH; oy++) {
+        const y = Math.min(h - 1, oy * step);
+        for (let ox = 0; ox < outW; ox++) {
+          const x = Math.min(w - 1, ox * step);
+          const col = cfa[((y & 1) << 1) | (x & 1)];
+          const c = sb(x, y);
+          let rV, gV, bV;
+          if (col === 0) {
+            rV = c;
+            gV = (sb(x - 1, y) + sb(x + 1, y) + sb(x, y - 1) + sb(x, y + 1)) * 0.25;
+            bV = (sb(x - 1, y - 1) + sb(x + 1, y - 1) + sb(x - 1, y + 1) + sb(x + 1, y + 1)) * 0.25;
+          } else if (col === 2) {
+            bV = c;
+            gV = (sb(x - 1, y) + sb(x + 1, y) + sb(x, y - 1) + sb(x, y + 1)) * 0.25;
+            rV = (sb(x - 1, y - 1) + sb(x + 1, y - 1) + sb(x - 1, y + 1) + sb(x + 1, y + 1)) * 0.25;
+          } else {
+            gV = c;
+            const hIsR = cfa[((y & 1) << 1) | ((x + 1) & 1)] === 0;
+            const hp = (sb(x - 1, y) + sb(x + 1, y)) * 0.5, vp = (sb(x, y - 1) + sb(x, y + 1)) * 0.5;
+            rV = hIsR ? hp : vp; bV = hIsR ? vp : hp;
+          }
+          const di = (oy * outW + ox) * 3;
+          rgb16[di]     = Math.min(65535, Math.max(0, Math.round(rV * gR * 65535)));
+          rgb16[di + 1] = Math.min(65535, Math.max(0, Math.round(gV * 65535)));
+          rgb16[di + 2] = Math.min(65535, Math.max(0, Math.round(bV * gB * 65535)));
+        }
+        if ((oy & 63) === 0) { onProgress(46 + (oy / outH) * 32, `Demosaicing ${outW}×${outH} linear RGB…`); await yieldFrame(); }
+      }
+      return { w: outW, h: outH, data: rgb16, cameraModel: ifd0.model || 'Bayer DNG' };
     }
 
     async function ensureLibRaw() {
@@ -399,77 +650,97 @@
       const isRaf = nameLower.endsWith('.raf');
       const isRawExt = isDng || isRaf || /\.(arw|cr2|cr3|nef|orf|rw2|pef)$/.test(nameLower);
 
+      // 1. Uncompressed Bayer DNG (e.g. Xiaomi / Android Camera2 DNG): fast chunked JS demosaic -> Kotlin/Wasm
       if (isDng && entry.bytes) {
-        setBusy(true, `Decoding ${entry.name} in Kotlin/Wasm Bayer DNG…`);
-        await new Promise(r => setTimeout(r, 10));
-        const res = JSON.parse(HalideWasm.decodeDngBytes(entry.bytes, PREVIEW_MAX_EDGE));
-        if (res.ok) {
-          entry.decodedKind = 'Kotlin/Wasm Bayer DNG';
-          entry.width = res.width;
-          entry.height = res.height;
-          entry.cameraModel = res.cameraModel || 'DNG RAW';
-          return true;
-        }
-      }
-
-      if (isRawExt && entry.bytes) {
-        setBusy(true, `Decoding ${entry.name} via LibRaw WebAssembly…`);
-        await new Promise(r => setTimeout(r, 10));
-        try {
-          const LibRaw = await ensureLibRaw();
-          const raw = new LibRaw();
-          await raw.open(entry.bytes, {
-            useCameraWb: true,
-            outputBps: 16,
-            noAutoBright: true,
-            gamm: [1, 1],
-            halfSize: true,
-          });
-          const meta = await raw.metadata().catch(() => ({}));
-          const img = await raw.imageData();
-          const channels = Math.max(3, Math.round(img.data.length / (img.width * img.height)));
-          let rgb16;
-          if (img.data instanceof Uint16Array) {
-            rgb16 = img.data;
-          } else {
-            rgb16 = new Uint16Array(img.data.length);
-            for (let i = 0; i < img.data.length; i++) rgb16[i] = img.data[i] * 257;
-          }
-          const ds = downsampleRgb16(rgb16, img.width, img.height, channels, PREVIEW_MAX_EDGE);
-          const cam = [meta.make, meta.model].filter(Boolean).join(' ') || (isRaf ? 'Fujifilm RAF' : 'Camera RAW');
-          const res = JSON.parse(HalideWasm.loadLinearRgb16(ds.data, ds.w, ds.h, ds.channels, cam));
+        setBusy(true, `Decoding ${entry.name}`, 8, 'Parsing DNG IFD & Bayer CFA…');
+        await yieldFrame();
+        const dng = await decodeUncompressedDngFast(entry.bytes, PREVIEW_MAX_EDGE, (p, st) => setBusy(true, `Decoding ${entry.name}`, p, st));
+        if (dng) {
+          setBusy(true, `Loading ${entry.name}`, 82, 'Uploading 16-bit linear RGB to Kotlin/Wasm…');
+          await yieldFrame();
+          const res = JSON.parse(HalideWasm.loadLinearRgb16(dng.data, dng.w, dng.h, 3, dng.cameraModel));
           if (res.ok) {
-            entry.decodedKind = 'LibRaw 16-bit Linear';
+            entry.decodedKind = '16-bit Linear Bayer DNG';
             entry.width = res.width;
             entry.height = res.height;
-            entry.cameraModel = cam;
+            entry.cameraModel = dng.cameraModel;
+            setBusy(true, `Developing ${entry.name}`, 92, 'Running Physics v3 in Kotlin/Wasm…');
+            await yieldFrame();
             return true;
           }
-        } catch (err) {
-          console.warn('LibRaw decode fallback:', err);
-          if (isRaf) {
-            setBusy(true, `Extracting embedded full-res preview from ${entry.name}…`);
-            const jpgBytes = HalideWasm.extractRafPreviewBytes(entry.bytes);
-            if (jpgBytes && jpgBytes.length > 0) {
-              const blob = new Blob([jpgBytes], { type: 'image/jpeg' });
-              const dec = await imageBlobToRgba(blob, PREVIEW_MAX_EDGE);
-              HalideWasm.loadSrgbRgba(dec.rgba, dec.w, dec.h, 'Fujifilm RAF Preview');
-              entry.decodedKind = 'RAF Embedded Preview';
-              entry.width = dec.w; entry.height = dec.h;
-              entry.thumbUrl = dec.thumbUrl;
-              entry.rawRgba = dec.rgba;
-              entry.cameraModel = 'Fujifilm RAF';
-              return true;
-            }
-          }
-          throw err;
         }
       }
 
-      // Standard image (JPEG/PNG/WebP)
-      setBusy(true, `Linearizing ${entry.name} into 32-bit float…`);
-      await new Promise(r => setTimeout(r, 10));
+      // 2. Fujifilm .RAF or Compressed RAW (.DNG/.ARW/.CR2/.NEF)
+      if (isRawExt && entry.bytes) {
+        // Only try multithreaded LibRaw Wasm when crossOriginIsolated (SharedArrayBuffer available);
+        // on GitHub Pages (non-isolated), LibRaw hangs, so jump straight to instant embedded full-res extraction!
+        if (window.crossOriginIsolated) {
+          setBusy(true, `Decoding ${entry.name}`, 18, 'Opening in LibRaw WebAssembly…');
+          await yieldFrame();
+          try {
+            const LibRaw = await Promise.race([
+              ensureLibRaw(),
+              new Promise((_, rej) => setTimeout(() => rej(new Error('LibRaw timeout')), 6000)),
+            ]);
+            const raw = new LibRaw();
+            await Promise.race([
+              raw.open(entry.bytes, { useCameraWb: true, outputBps: 16, noAutoBright: true, gamm: [1, 1], halfSize: true }),
+              new Promise((_, rej) => setTimeout(() => rej(new Error('LibRaw open timeout')), 8000)),
+            ]);
+            setBusy(true, `Decoding ${entry.name}`, 58, 'Extracting 16-bit linear pixels…');
+            await yieldFrame();
+            const meta = await raw.metadata().catch(() => ({}));
+            const img = await raw.imageData();
+            const channels = Math.max(3, Math.round(img.data.length / (img.width * img.height)));
+            const rgb16 = img.data instanceof Uint16Array ? img.data : Uint16Array.from(img.data, v => v * 257);
+            const ds = downsampleRgb16(rgb16, img.width, img.height, channels, PREVIEW_MAX_EDGE);
+            const cam = [meta.make, meta.model].filter(Boolean).join(' ') || (isRaf ? 'Fujifilm RAF' : 'Camera RAW');
+            setBusy(true, `Loading ${entry.name}`, 84, 'Uploading linear RAW to Kotlin/Wasm…');
+            await yieldFrame();
+            const res = JSON.parse(HalideWasm.loadLinearRgb16(ds.data, ds.w, ds.h, ds.channels, cam));
+            if (res.ok) {
+              entry.decodedKind = 'LibRaw 16-bit Linear';
+              entry.width = res.width;
+              entry.height = res.height;
+              entry.cameraModel = cam;
+              return true;
+            }
+          } catch (err) {
+            console.warn('LibRaw skipped, using instant embedded RAW preview:', err);
+          }
+        }
+
+        // Instant zero-copy Fujifilm .RAF / Compressed .DNG embedded full-res preview -> 32-bit linear float
+        setBusy(true, `Decoding ${entry.name}`, 25, isRaf ? 'Extracting Fujifilm RAF full-res image…' : 'Extracting embedded RAW preview…');
+        await yieldFrame();
+        const jpgBytes = isRaf ? extractRafJpegFast(entry.bytes) : extractEmbeddedJpegFast(entry.bytes);
+        if (jpgBytes && jpgBytes.length > 0) {
+          setBusy(true, `Linearizing ${entry.name}`, 55, 'Inverse sRGB + highlight headroom…');
+          await yieldFrame();
+          const blob = new Blob([jpgBytes], { type: 'image/jpeg' });
+          const dec = await imageBlobToRgba(blob, PREVIEW_MAX_EDGE);
+          setBusy(true, `Loading ${entry.name}`, 82, 'Uploading to Kotlin/Wasm engine…');
+          await yieldFrame();
+          HalideWasm.loadSrgbRgba(dec.rgba, dec.w, dec.h, isRaf ? 'Fujifilm RAF' : 'RAW Negative');
+          entry.decodedKind = isRaf ? 'Fujifilm RAF (Instant)' : 'RAW Embedded Preview';
+          entry.width = dec.w; entry.height = dec.h;
+          entry.thumbUrl = dec.thumbUrl;
+          entry.rawRgba = dec.rgba;
+          entry.cameraModel = isRaf ? 'Fujifilm RAF' : 'Camera RAW';
+          setBusy(true, `Developing ${entry.name}`, 92, 'Running Physics v3 in Kotlin/Wasm…');
+          await yieldFrame();
+          return true;
+        }
+        throw new Error('Unsupported compressed RAW format in browser');
+      }
+
+      // 3. Standard image (JPEG/PNG/WebP)
+      setBusy(true, `Loading ${entry.name}`, 30, 'Decoding & linearizing into 32-bit float…');
+      await yieldFrame();
       const dec = await imageBlobToRgba(entry.blob, PREVIEW_MAX_EDGE);
+      setBusy(true, `Developing ${entry.name}`, 78, 'Running Physics v3 in Kotlin/Wasm…');
+      await yieldFrame();
       HalideWasm.loadSrgbRgba(dec.rgba, dec.w, dec.h, entry.cameraModel || 'Photo');
       entry.decodedKind = 'Linearized sRGB';
       entry.width = dec.w;
