@@ -15,10 +15,23 @@ android {
     versionName = "1.0.0"
   }
 
+  signingConfigs {
+    val ksPath = System.getenv("HALIDELAB_KEYSTORE_PATH")
+    if (!ksPath.isNullOrBlank() && file(ksPath).exists()) {
+      create("release") {
+        storeFile = file(ksPath)
+        storePassword = System.getenv("HALIDELAB_KEYSTORE_PASSWORD") ?: ""
+        keyAlias = System.getenv("HALIDELAB_KEY_ALIAS") ?: ""
+        keyPassword = System.getenv("HALIDELAB_KEY_PASSWORD") ?: ""
+      }
+    }
+  }
+
   buildTypes {
     release {
       isMinifyEnabled = false
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+      signingConfigs.findByName("release")?.let { signingConfig = it }
     }
   }
   compileOptions {
