@@ -2,7 +2,10 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#09090B" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>HalideLab Web Darkroom — Kotlin/Wasm Silver Halide Film Engine</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
@@ -19,46 +22,58 @@
     * { box-sizing: border-box; }
     body { background: var(--bg); color: var(--fg); margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Inter", sans-serif; }
     .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
-    input[type="range"] { accent-color: var(--accent); height: 4px; cursor: pointer; }
+    input[type="range"] { accent-color: var(--accent); height: 6px; cursor: pointer; }
+    @media (max-width: 767px) {
+      input[type="range"] { height: 22px; }
+      body[data-mobile-tab="photos"] #controlsPane { display: none; }
+      body:not([data-mobile-tab="photos"]) #filmstripPane { display: none; }
+      body[data-mobile-tab="film"] [data-mobile-group]:not([data-mobile-group="film"]) { display: none; }
+      body[data-mobile-tab="optics"] [data-mobile-group]:not([data-mobile-group="optics"]) { display: none; }
+      body[data-mobile-tab="chem"] [data-mobile-group]:not([data-mobile-group="chem"]) { display: none; }
+    }
+    .safe-bottom { padding-bottom: max(0.5rem, env(safe-area-inset-bottom)); }
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-track { background: transparent; }
     ::-webkit-scrollbar-thumb { background: #2D2D36; border-radius: 99px; }
   </style>
 </head>
-<body class="h-screen flex flex-col overflow-hidden antialiased">
+<body data-mobile-tab="film" class="h-[100dvh] flex flex-col overflow-hidden antialiased">
 
   <!-- TOP BAR -->
-  <header class="h-12 shrink-0 border-b border-[var(--border)] bg-[var(--panel)] px-3 sm:px-4 flex items-center justify-between gap-2 z-20">
-    <div class="flex items-center gap-3 min-w-0">
-      <a href="../" class="mono text-sm font-bold tracking-wider text-[var(--accent)] hover:opacity-90 whitespace-nowrap">HALIDELAB</a>
-      <div class="hidden sm:flex items-center rounded-lg border border-[var(--border)] bg-[var(--bg)] p-0.5 gap-0.5 text-xs mono">
+  <header class="h-12 shrink-0 border-b border-[var(--border)] bg-[var(--panel)] px-2.5 sm:px-4 flex items-center justify-between gap-2 z-20">
+    <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+      <a href="../" class="mono text-xs sm:text-sm font-bold tracking-wider text-[var(--accent)] hover:opacity-90 whitespace-nowrap">HALIDELAB</a>
+      <div class="hidden md:flex items-center rounded-lg border border-[var(--border)] bg-[var(--bg)] p-0.5 gap-0.5 text-xs mono">
         <a href="../#engine" class="px-2.5 py-1 rounded text-[var(--muted)] hover:text-[var(--fg)] transition">Physics Engine</a>
         <a href="../#showcase" class="px-2.5 py-1 rounded text-[var(--muted)] hover:text-[var(--fg)] transition">RAW Showcase</a>
         <span class="px-2.5 py-1 rounded bg-[var(--accent)] text-[var(--accent-fg)] font-semibold">Web Darkroom</span>
       </div>
-      <span id="engineBadge" class="mono text-[11px] px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--bg)] text-amber-300 truncate">
-        Loading Kotlin/Wasm…
+      <span id="engineBadge" class="mono text-[10px] sm:text-[11px] px-1.5 sm:px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--bg)] text-amber-300 truncate max-w-[115px] sm:max-w-none">
+        Loading Wasm…
       </span>
     </div>
 
-    <div class="flex items-center gap-2 shrink-0">
-      <span class="hidden md:inline-block mono text-[11px] text-emerald-400/90 px-2 py-0.5 rounded border border-emerald-500/30 bg-emerald-950/30">
+    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <span class="hidden lg:inline-block mono text-[11px] text-emerald-400/90 px-2 py-0.5 rounded border border-emerald-500/30 bg-emerald-950/30">
         100% Local · Zero Uploads
       </span>
-      <button id="exportJpgBtn" disabled class="mono text-xs px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--fg)] hover:border-[var(--accent)] disabled:opacity-40 cursor-pointer">
-        Export JPEG
+      <button onclick="document.getElementById('fileInput').click()" class="md:hidden mono text-[11px] px-2 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--accent)] font-semibold cursor-pointer">
+        + Open
       </button>
-      <button id="exportTiffBtn" disabled class="mono text-xs px-2.5 py-1.5 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] font-semibold hover:opacity-95 disabled:opacity-40 cursor-pointer">
-        16-bit TIFF
+      <button id="exportJpgBtn" disabled class="mono text-[11px] sm:text-xs px-2 sm:px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--fg)] hover:border-[var(--accent)] disabled:opacity-40 cursor-pointer">
+        <span class="sm:hidden">JPG</span><span class="hidden sm:inline">Export JPEG</span>
+      </button>
+      <button id="exportTiffBtn" disabled class="mono text-[11px] sm:text-xs px-2 sm:px-2.5 py-1.5 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] font-semibold hover:opacity-95 disabled:opacity-40 cursor-pointer">
+        <span class="sm:hidden">TIFF</span><span class="hidden sm:inline">16-bit TIFF</span>
       </button>
     </div>
   </header>
 
-  <!-- MAIN 3-PANE DARKROOM WORKSPACE -->
-  <div class="flex-1 flex min-h-0 overflow-hidden">
+  <!-- MAIN WORKSPACE: SPLIT-SCREEN ON MOBILE, 3-PANE ON DESKTOP -->
+  <div class="flex-1 flex flex-col md:flex-row min-h-0 overflow-hidden">
 
-    <!-- LEFT SIDEBAR: FILMSTRIP & FILE IMPORT -->
-    <aside class="w-56 lg:w-64 shrink-0 border-r border-[var(--border)] bg-[var(--panel)] flex flex-col min-h-0">
+    <!-- LEFT SIDEBAR (DESKTOP) / PHOTOS TAB (MOBILE): FILMSTRIP & FILE IMPORT -->
+    <aside id="filmstripPane" class="order-3 md:order-1 w-full flex-1 md:flex-none md:w-56 lg:w-64 shrink-0 md:border-r border-[var(--border)] bg-[var(--panel)] flex flex-col min-h-0 safe-bottom">
       <div class="p-3 border-b border-[var(--border)] space-y-2">
         <div class="flex items-center justify-between">
           <span class="mono text-[11px] uppercase tracking-wider text-[var(--muted)]">Negatives</span>
@@ -86,28 +101,28 @@
       </div>
     </aside>
 
-    <!-- CENTER VIEWPORT: CANVAS + TOOLBAR + MICROSCOPE -->
-    <main class="flex-1 flex flex-col min-w-0 min-h-0 bg-[#070709] relative">
+    <!-- CENTER VIEWPORT (DESKTOP) / TOP LIVE PREVIEW (MOBILE) -->
+    <main class="order-1 md:order-2 h-[44dvh] md:h-auto md:flex-1 shrink-0 flex flex-col min-w-0 min-h-0 bg-[#070709] relative">
       <!-- Viewport Toolbar -->
-      <div class="h-10 shrink-0 border-b border-[var(--border)] bg-[var(--panel)]/90 px-3 flex items-center justify-between gap-2 text-xs z-10">
+      <div class="h-9 md:h-10 shrink-0 border-b border-[var(--border)] bg-[var(--panel)]/90 px-2.5 md:px-3 flex items-center justify-between gap-2 text-xs z-10">
         <div class="flex items-center gap-2 min-w-0">
-          <span id="activeFileName" class="mono font-semibold text-[var(--fg)] truncate">No negative loaded</span>
-          <span id="activeFileMeta" class="hidden md:inline mono text-[11px] text-[var(--muted)] truncate"></span>
+          <span id="activeFileName" class="mono text-[11px] md:text-xs font-semibold text-[var(--fg)] truncate">No negative loaded</span>
+          <span id="activeFileMeta" class="hidden lg:inline mono text-[11px] text-[var(--muted)] truncate"></span>
         </div>
-        <div class="flex items-center gap-1.5 shrink-0 mono text-[11px]">
+        <div class="flex items-center gap-1 md:gap-1.5 shrink-0 mono text-[10px] md:text-[11px]">
           <button id="rawCompareBtn" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] text-[var(--fg)] cursor-pointer" title="Hold Space or click to view Linear RAW">RAW</button>
           <button id="clipOverlayBtn" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] text-[var(--fg)] cursor-pointer" title="Highlight & Halation Clipping (Z)">Clip</button>
-          <button id="microToggleBtn" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] text-[var(--fg)] cursor-pointer" title="16x Voronoi Grain Microscope">16× Loupe</button>
+          <button id="microToggleBtn" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] text-[var(--fg)] cursor-pointer" title="16x Voronoi Grain Microscope">16×</button>
           <div class="flex rounded border border-[var(--border)] bg-[var(--bg)] overflow-hidden">
-            <button data-zoom="1" class="zoom-btn px-2 py-1 bg-[var(--accent)] text-[var(--accent-fg)] font-semibold cursor-pointer">Fit</button>
-            <button data-zoom="2" class="zoom-btn px-2 py-1 text-[var(--muted)] cursor-pointer">100%</button>
-            <button data-zoom="3" class="zoom-btn px-2 py-1 text-[var(--muted)] cursor-pointer">200%</button>
+            <button data-zoom="1" class="zoom-btn px-1.5 md:px-2 py-1 bg-[var(--accent)] text-[var(--accent-fg)] font-semibold cursor-pointer">Fit</button>
+            <button data-zoom="2" class="zoom-btn px-1.5 md:px-2 py-1 text-[var(--muted)] cursor-pointer">100%</button>
+            <button data-zoom="3" class="hidden sm:inline-block zoom-btn px-2 py-1 text-[var(--muted)] cursor-pointer">200%</button>
           </div>
         </div>
       </div>
 
       <!-- Canvas Stage -->
-      <div id="canvasViewport" class="flex-1 overflow-auto flex items-center justify-center p-4 relative select-none">
+      <div id="canvasViewport" class="flex-1 overflow-auto flex items-center justify-center p-2 md:p-4 relative select-none">
         <div id="emptyHero" class="max-w-md text-center space-y-3 p-6 rounded-2xl border border-[var(--border)] bg-[var(--panel)]">
           <div class="mono text-xs uppercase tracking-widest text-[var(--accent)]">Kotlin/Wasm Physics Engine v3</div>
           <h1 class="text-lg font-semibold">HalideLab Web Darkroom</h1>
@@ -134,7 +149,7 @@
         </div>
 
         <!-- Floating 16x Voronoi Microscope Panel -->
-        <div id="microPanel" class="hidden absolute bottom-4 left-4 w-72 rounded-xl border border-[var(--border)] bg-[var(--panel)]/95 backdrop-blur p-3 shadow-2xl z-20 space-y-2 text-xs">
+        <div id="microPanel" class="hidden absolute bottom-2 left-2 md:bottom-4 md:left-4 w-56 md:w-72 max-w-[calc(100vw-1rem)] rounded-xl border border-[var(--border)] bg-[var(--panel)]/95 backdrop-blur p-2.5 md:p-3 shadow-2xl z-20 space-y-1.5 md:space-y-2 text-xs">
           <div class="flex items-center justify-between">
             <span class="mono text-[11px] font-semibold text-[var(--accent)]">16× VORONOI MICROSCOPE</span>
             <button id="closeMicroBtn" class="mono text-[11px] text-[var(--muted)] hover:text-[var(--fg)] cursor-pointer">✕</button>
@@ -157,53 +172,61 @@
       </div>
 
       <!-- Status Footer -->
-      <div class="h-7 shrink-0 border-t border-[var(--border)] bg-[var(--panel)] px-3 flex items-center justify-between mono text-[11px] text-[var(--muted)]">
-        <span id="statusLeft">Ready</span>
-        <span id="statusRight">Physics v3 · Kotlin/Wasm</span>
+      <div class="h-6 md:h-7 shrink-0 border-t border-[var(--border)] bg-[var(--panel)] px-2.5 md:px-3 flex items-center justify-between mono text-[10px] md:text-[11px] text-[var(--muted)]">
+        <span id="statusLeft" class="truncate">Ready</span>
+        <span id="statusRight" class="hidden sm:inline">Physics v3 · Kotlin/Wasm</span>
       </div>
     </main>
 
-    <!-- RIGHT SIDEBAR: DARKROOM CONTROLS -->
-    <aside class="w-72 lg:w-80 shrink-0 border-l border-[var(--border)] bg-[var(--panel)] overflow-y-auto p-3.5 space-y-4 text-xs">
+    <!-- MOBILE 4-TAB CONTROL DECK BAR -->
+    <nav id="mobileTabBar" class="order-2 md:hidden shrink-0 grid grid-cols-4 border-y border-[var(--border)] bg-[var(--panel)] p-1 gap-1 mono text-[11px]">
+      <button data-mtab="photos" class="m-tab-btn py-2 rounded-lg text-[var(--muted)] cursor-pointer">Photos</button>
+      <button data-mtab="film" class="m-tab-btn py-2 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] font-semibold cursor-pointer">Film</button>
+      <button data-mtab="optics" class="m-tab-btn py-2 rounded-lg text-[var(--muted)] cursor-pointer">Optics</button>
+      <button data-mtab="chem" class="m-tab-btn py-2 rounded-lg text-[var(--muted)] cursor-pointer">Chem</button>
+    </nav>
+
+    <!-- RIGHT SIDEBAR (DESKTOP) / BOTTOM CONTROL DECK (MOBILE) -->
+    <aside id="controlsPane" class="order-3 w-full flex-1 md:flex-none md:w-72 lg:w-80 shrink-0 md:border-l border-[var(--border)] bg-[var(--panel)] overflow-y-auto p-3 md:p-3.5 space-y-3.5 md:space-y-4 text-xs safe-bottom">
 
       <!-- RGB Histogram -->
-      <div class="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-2.5 space-y-1.5">
+      <div data-mobile-group="film" class="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-2.5 space-y-1.5">
         <div class="flex justify-between mono text-[10px] text-[var(--muted)]">
           <span>RGB HISTOGRAM</span>
           <span id="renderTimeReadout">—</span>
         </div>
-        <canvas id="histCanvas" width="256" height="62" class="w-full h-14 block rounded"></canvas>
+        <canvas id="histCanvas" width="256" height="62" class="w-full h-12 md:h-14 block rounded"></canvas>
       </div>
 
       <!-- Film Stock Selector -->
-      <div class="space-y-1.5">
+      <div data-mobile-group="film" class="space-y-1.5">
         <div class="flex justify-between items-center">
           <span class="mono text-[11px] uppercase tracking-wider text-[var(--muted)]">Film Emulsion (15)</span>
           <span id="stockIsoBadge" class="mono text-[11px] text-[var(--accent)]">ISO 400</span>
         </div>
-        <select id="stockSelect" class="w-full mono text-xs rounded-lg border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] px-2.5 py-2"></select>
+        <select id="stockSelect" class="w-full mono text-xs rounded-lg border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] px-2.5 py-2.5 md:py-2"></select>
         <p id="stockDescText" class="text-[11px] text-[var(--muted)] leading-snug"></p>
       </div>
 
       <!-- Crystal Morphology Override -->
-      <div class="space-y-1.5">
+      <div data-mobile-group="film" class="space-y-1.5">
         <div class="flex justify-between items-center">
           <span class="mono text-[11px] uppercase tracking-wider text-[var(--muted)]">Crystal Morphology</span>
           <span id="crystalActiveBadge" class="mono text-[10px] text-[var(--accent)]">AUTO</span>
         </div>
         <div class="grid grid-cols-4 gap-1 mono text-[11px]">
-          <button data-crystal="AUTO" class="crystal-btn py-1.5 rounded-lg border border-[var(--border)] bg-[var(--accent)] text-[var(--accent-fg)] font-semibold cursor-pointer">Auto</button>
-          <button data-crystal="TABULAR_T_GRAIN" class="crystal-btn py-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] cursor-pointer">T-Grain</button>
-          <button data-crystal="CUBIC_CLASSIC" class="crystal-btn py-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] cursor-pointer">Cubic</button>
-          <button data-crystal="CORE_SHELL_DELTA" class="crystal-btn py-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] cursor-pointer">Delta</button>
+          <button data-crystal="AUTO" class="crystal-btn py-2 md:py-1.5 rounded-lg border border-[var(--border)] bg-[var(--accent)] text-[var(--accent-fg)] font-semibold cursor-pointer">Auto</button>
+          <button data-crystal="TABULAR_T_GRAIN" class="crystal-btn py-2 md:py-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] cursor-pointer">T-Grain</button>
+          <button data-crystal="CUBIC_CLASSIC" class="crystal-btn py-2 md:py-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] cursor-pointer">Cubic</button>
+          <button data-crystal="CORE_SHELL_DELTA" class="crystal-btn py-2 md:py-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] cursor-pointer">Delta</button>
         </div>
       </div>
 
       <!-- Optical Filter, Format & Aspect Crop -->
-      <div class="grid grid-cols-2 gap-2">
+      <div data-mobile-group="optics" class="grid grid-cols-2 gap-2">
         <div class="space-y-1">
           <label class="mono text-[10px] uppercase text-[var(--muted)]">Optical Filter</label>
-          <select id="filterSelect" class="w-full mono text-[11px] rounded-lg border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] px-2 py-1.5">
+          <select id="filterSelect" class="w-full mono text-[11px] rounded-lg border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] px-2 py-2 md:py-1.5">
             <option value="NONE">None</option>
             <option value="WARM_85B">85B Warm</option>
             <option value="YELLOW_8">Yellow #8</option>
@@ -214,7 +237,7 @@
         </div>
         <div class="space-y-1">
           <label class="mono text-[10px] uppercase text-[var(--muted)]">Film Format</label>
-          <select id="formatSelect" class="w-full mono text-[11px] rounded-lg border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] px-2 py-1.5">
+          <select id="formatSelect" class="w-full mono text-[11px] rounded-lg border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] px-2 py-2 md:py-1.5">
             <option value="HALF_FRAME_18X24">Half 18×24</option>
             <option value="FULL_FRAME_35MM" selected>35mm Full</option>
             <option value="MEDIUM_FORMAT_6X7">120 (6×7)</option>
@@ -222,21 +245,21 @@
         </div>
       </div>
 
-      <div class="space-y-1.5">
+      <div data-mobile-group="optics" class="space-y-1.5">
         <label class="mono text-[10px] uppercase text-[var(--muted)]">Aspect Crop</label>
-        <div class="grid grid-cols-4 gap-1 mono text-[10px]">
-          <button data-crop="ORIGINAL" class="crop-btn py-1 rounded border border-[var(--border)] bg-[var(--accent)] text-[var(--accent-fg)] font-semibold cursor-pointer">Orig</button>
-          <button data-crop="RATIO_3_2" class="crop-btn py-1 rounded border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] cursor-pointer">3:2</button>
-          <button data-crop="RATIO_4_3" class="crop-btn py-1 rounded border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] cursor-pointer">4:3</button>
-          <button data-crop="RATIO_1_1" class="crop-btn py-1 rounded border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] cursor-pointer">1:1</button>
-          <button data-crop="RATIO_16_9" class="crop-btn py-1 rounded border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] cursor-pointer">16:9</button>
-          <button data-crop="RATIO_239" class="crop-btn py-1 rounded border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] cursor-pointer">2.39</button>
-          <button data-crop="XPAN_65_24" class="crop-btn col-span-2 py-1 rounded border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] cursor-pointer">XPAN 65:24</button>
+        <div class="grid grid-cols-4 gap-1 mono text-[11px] md:text-[10px]">
+          <button data-crop="ORIGINAL" class="crop-btn py-2 md:py-1 rounded border border-[var(--border)] bg-[var(--accent)] text-[var(--accent-fg)] font-semibold cursor-pointer">Orig</button>
+          <button data-crop="RATIO_3_2" class="crop-btn py-2 md:py-1 rounded border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] cursor-pointer">3:2</button>
+          <button data-crop="RATIO_4_3" class="crop-btn py-2 md:py-1 rounded border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] cursor-pointer">4:3</button>
+          <button data-crop="RATIO_1_1" class="crop-btn py-2 md:py-1 rounded border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] cursor-pointer">1:1</button>
+          <button data-crop="RATIO_16_9" class="crop-btn py-2 md:py-1 rounded border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] cursor-pointer">16:9</button>
+          <button data-crop="RATIO_239" class="crop-btn py-2 md:py-1 rounded border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] cursor-pointer">2.39</button>
+          <button data-crop="XPAN_65_24" class="crop-btn col-span-2 py-2 md:py-1 rounded border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] cursor-pointer">XPAN 65:24</button>
         </div>
       </div>
 
       <!-- Exposure & Chemistry Sliders -->
-      <div class="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3 space-y-2.5">
+      <div data-mobile-group="chem" class="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3 space-y-2.5">
         <div class="mono text-[10px] uppercase tracking-wider text-[var(--accent)]">Exposure &amp; Chemistry</div>
         <div>
           <div class="flex justify-between mb-0.5"><span class="text-[var(--muted)]">Exposure EV</span><span id="valEv" class="mono">0.0 EV</span></div>
@@ -257,7 +280,7 @@
       </div>
 
       <!-- Virtual Scanner Controls -->
-      <div class="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3 space-y-2.5">
+      <div data-mobile-group="chem" class="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3 space-y-2.5">
         <div class="flex justify-between items-center">
           <span class="mono text-[10px] uppercase tracking-wider text-[var(--accent)]">Virtual Film Scanner</span>
           <button id="resetRecipeBtn" class="mono text-[10px] text-[var(--muted)] hover:text-[var(--fg)] cursor-pointer">Reset</button>
@@ -651,6 +674,14 @@
       if (photos.length > startIdx) await selectPhoto(startIdx);
     }
 
+    function setMobileTab(tab) {
+      document.body.dataset.mobileTab = tab;
+      document.querySelectorAll('.m-tab-btn').forEach(x => {
+        const on = x.dataset.mtab === tab;
+        x.className = `m-tab-btn py-2 rounded-lg cursor-pointer ${on ? 'bg-[var(--accent)] text-[var(--accent-fg)] font-semibold' : 'text-[var(--muted)]'}`;
+      });
+    }
+
     function applyZoom() {
       const canvas = document.getElementById('mainCanvas');
       if (zoomLevel === 1) {
@@ -795,6 +826,10 @@
           document.getElementById('microPanel').classList.remove('hidden');
         }
         renderMicroscopeNow();
+      });
+
+      document.querySelectorAll('.m-tab-btn').forEach(b => {
+        b.onclick = () => setMobileTab(b.dataset.mtab);
       });
 
       document.querySelectorAll('.zoom-btn').forEach(b => {
