@@ -730,25 +730,33 @@ object SilverHalideCoreEngine {
   }
 
   private fun applyGelatinMtfDiffusion(rgb: FloatArray, w: Int, h: Int, mtfSigma: Float) {
-    // Scale optical diffusion proportionally to resolution so 1100px previews stay crisp
+    val step = max(1, (max(w, h) / 2600f).roundToInt())
     val resScale = (max(w, h).toFloat() / 2400f).coerceIn(0.22f, 1.0f)
-    val sGreen = (mtfSigma * 0.45f).coerceIn(0f, 0.85f)
-    val sRed = mtfSigma.coerceIn(0f, 1.25f)
-    val rBlend = (sRed * 0.28f * resScale).coerceIn(0f, 0.40f)
-    val gBlend = (sGreen * 0.20f * resScale).coerceIn(0f, 0.26f)
-    if (rBlend <= 0.005f && gBlend <= 0.005f) return
-
-    val rPlane = FloatArray(w * h)
-    val gPlane = FloatArray(w * h)
-    for (p in 0 until w * h) {
-      rPlane[p] = rgb[p * 3]
-      gPlane[p] = rgb[p * 3 + 1]
+    val alphaR = min(0.32f, mtfSigma * 0.28f) * resScale
+    val alphaG = min(0.20f, mtfSigma * 0.16f) * resScale
+    val alphaB = min(0.10f, mtfSigma * 0.07f) * resScale
+    val temp = FloatArray(w * h * 3)
+    for (y in 0 until h) {
+      val row = y * w
+      for (x in 0 until w) {
+        val xm = max(0, x - step); val xp = min(w - 1, x + step)
+        val iL = (row + xm) * 3; val iC = (row + x) * 3; val iR = (row + xp) * 3
+        temp[iC] = 0.25f * rgb[iL] + 0.50f * rgb[iC] + 0.25f * rgb[iR]
+        temp[iC + 1] = 0.25f * rgb[iL + 1] + 0.50f * rgb[iC + 1] + 0.25f * rgb[iR + 1]
+        temp[iC + 2] = 0.25f * rgb[iL + 2] + 0.50f * rgb[iC + 2] + 0.25f * rgb[iR + 2]
+      }
     }
-    val rBlur = boxBlur(rPlane, w, h, 1)
-    val gBlur = boxBlur(gPlane, w, h, 1)
-    for (p in 0 until w * h) {
-      rgb[p * 3] = rPlane[p] * (1f - rBlend) + rBlur[p] * rBlend
-      rgb[p * 3 + 1] = gPlane[p] * (1f - gBlend) + gBlur[p] * gBlend
+    for (y in 0 until h) {
+      val ym = max(0, y - step); val yp = min(h - 1, y + step)
+      for (x in 0 until w) {
+        val iU = (ym * w + x) * 3; val iC = (y * w + x) * 3; val iD = (yp * w + x) * 3
+        val bR = 0.25f * temp[iU] + 0.50f * temp[iC] + 0.25f * temp[iD]
+        val bG = 0.25f * temp[iU + 1] + 0.50f * temp[iC + 1] + 0.25f * temp[iD + 1]
+        val bB = 0.25f * temp[iU + 2] + 0.50f * temp[iC + 2] + 0.25f * temp[iD + 2]
+        rgb[iC] = rgb[iC] * (1f - alphaR) + bR * alphaR
+        rgb[iC + 1] = rgb[iC + 1] * (1f - alphaG) + bG * alphaG
+        rgb[iC + 2] = rgb[iC + 2] * (1f - alphaB) + bB * alphaB
+      }
     }
   }
 

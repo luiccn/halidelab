@@ -891,14 +891,14 @@ object SilverHalidePhysicsEngine {
     b: Float,
     stock: FilmStock,
   ): Triple<Float, Float, Float> {
-    val dC = -log10(max(0.002f, r))
-    val dM = -log10(max(0.002f, g))
-    val dY = -log10(max(0.002f, b))
+    val dC = -log10(max(0.004f, r))
+    val dM = -log10(max(0.004f, g))
+    val dY = -log10(max(0.004f, b))
     val dAvg = (dC + dM + dY) * 0.33333334f
     val dirBoost = 1.0f + stock.dirCouplerStrength * max(0.0f, stock.saturationBoost - 0.65f)
-    val dC2 = max(0.0f, dAvg + (dC - dAvg) * dirBoost)
-    val dM2 = max(0.0f, dAvg + (dM - dAvg) * dirBoost)
-    val dY2 = max(0.0f, dAvg + (dY - dAvg) * dirBoost)
+    val dC2 = max(0.0f, dAvg + ((dC - dAvg) * dirBoost).coerceIn(-1.15f, 1.15f))
+    val dM2 = max(0.0f, dAvg + ((dM - dAvg) * dirBoost).coerceIn(-1.15f, 1.15f))
+    val dY2 = max(0.0f, dAvg + ((dY - dAvg) * dirBoost).coerceIn(-1.15f, 1.15f))
     return Triple(
       10.0f.pow(-dC2),
       10.0f.pow(-dM2),
@@ -1205,9 +1205,10 @@ object SilverHalidePhysicsEngine {
     workers: Int,
   ) {
     val step = max(1, (max(w, h) / 2600f).roundToInt())
-    val alphaR = min(0.32f, mtfSigma * 0.28f)
-    val alphaG = min(0.20f, mtfSigma * 0.16f)
-    val alphaB = min(0.10f, mtfSigma * 0.07f)
+    val resScale = (max(w, h) / 2400f).coerceIn(0.22f, 1.0f)
+    val alphaR = min(0.32f, mtfSigma * 0.28f) * resScale
+    val alphaG = min(0.20f, mtfSigma * 0.16f) * resScale
+    val alphaB = min(0.10f, mtfSigma * 0.07f) * resScale
     val temp = FloatArray(w * h * 3)
 
     parallelRows(h, workers) { yStart, yEnd ->
@@ -1243,9 +1244,10 @@ object SilverHalidePhysicsEngine {
 
   private fun applyGelatinMtfDiffusionSync(rgb: FloatArray, w: Int, h: Int, mtfSigma: Float) {
     val step = max(1, (max(w, h) / 2600f).roundToInt())
-    val alphaR = min(0.32f, mtfSigma * 0.28f)
-    val alphaG = min(0.20f, mtfSigma * 0.16f)
-    val alphaB = min(0.10f, mtfSigma * 0.07f)
+    val resScale = (max(w, h) / 2400f).coerceIn(0.22f, 1.0f)
+    val alphaR = min(0.32f, mtfSigma * 0.28f) * resScale
+    val alphaG = min(0.20f, mtfSigma * 0.16f) * resScale
+    val alphaB = min(0.10f, mtfSigma * 0.07f) * resScale
     val temp = FloatArray(w * h * 3)
     for (y in 0 until h) {
       val row = y * w

@@ -149,6 +149,7 @@ final class MetalHalideEngine {
     let (fR, fG, fB) = recipe.opticalFilter.rgbMultiplier
     let halAmt = stock.halInt * recipe.halationStrength
     let mtfStep = Int32(max(1, Int((Float(max(w, h)) / 2600.0).rounded())))
+    let mtfResScale = max(0.22, min(1.0, Float(max(w, h)) / 2400.0))
 
     var u = MetalDevelopUniforms(
       width: UInt32(w), height: UInt32(h), hw: UInt32(hw), hh: UInt32(hh),
@@ -160,9 +161,9 @@ final class MetalHalideEngine {
       bleachedDyeCloud: stock.bleachedDyeCloud ? 1 : 0,
       totalGain: pp.totalGain, filterR: fR, filterG: fG, filterB: fB,
       halThresh: stock.halThresh, halAmt: halAmt,
-      mtfAlphaR: min(0.32, stock.mtfBlurSigma * 0.28),
-      mtfAlphaG: min(0.20, stock.mtfBlurSigma * 0.16),
-      mtfAlphaB: min(0.10, stock.mtfBlurSigma * 0.07),
+      mtfAlphaR: min(0.32, stock.mtfBlurSigma * 0.28) * mtfResScale,
+      mtfAlphaG: min(0.20, stock.mtfBlurSigma * 0.16) * mtfResScale,
+      mtfAlphaB: min(0.10, stock.mtfBlurSigma * 0.07) * mtfResScale,
       adjStrength: stock.adj,
       coordScale: (2400.0 * recipe.filmFormat.refScale) / max(1.0, Float(max(w, h))),
       effNegGamma: pp.effNegGamma, effToe: pp.effToe,
@@ -679,14 +680,14 @@ final class MetalHalideEngine {
       float hB = developCurve(adjB * (1.0f + gB), u, u.toeCh2, u.gamCh2);
 
       // Subtractive CMY Optical Density DIR Couplers
-      float dC = -log10(max(0.002f, hR));
-      float dM = -log10(max(0.002f, hG));
-      float dY = -log10(max(0.002f, hB));
+      float dC = -log10(max(0.004f, hR));
+      float dM = -log10(max(0.004f, hG));
+      float dY = -log10(max(0.004f, hB));
       float dAvg = (dC + dM + dY) * 0.33333334f;
       float dirBoost = 1.0f + u.dirCouplerStrength * max(0.0f, u.sat - 0.65f);
-      float cR = pow(10.0f, -max(0.0f, dAvg + (dC - dAvg) * dirBoost));
-      float cG = pow(10.0f, -max(0.0f, dAvg + (dM - dAvg) * dirBoost));
-      float cB = pow(10.0f, -max(0.0f, dAvg + (dY - dAvg) * dirBoost));
+      float cR = pow(10.0f, -max(0.0f, dAvg + clamp((dC - dAvg) * dirBoost, -1.15f, 1.15f)));
+      float cG = pow(10.0f, -max(0.0f, dAvg + clamp((dM - dAvg) * dirBoost, -1.15f, 1.15f)));
+      float cB = pow(10.0f, -max(0.0f, dAvg + clamp((dY - dAvg) * dirBoost, -1.15f, 1.15f)));
 
       float mR = max(0.0f, u.scan0 * cR + u.scan1 * cG + u.scan2 * cB);
       float mG = max(0.0f, u.scan3 * cR + u.scan4 * cG + u.scan5 * cB);

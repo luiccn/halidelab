@@ -695,14 +695,14 @@ enum SilverHalideEngine {
 
   @inline(__always)
   static func applyCmyDensityDirCouplers(_ r: Float, _ g: Float, _ b: Float, _ stock: FilmStock) -> (Float, Float, Float) {
-    let dC = -log10f(max(0.002, r))
-    let dM = -log10f(max(0.002, g))
-    let dY = -log10f(max(0.002, b))
+    let dC = -log10f(max(0.004, r))
+    let dM = -log10f(max(0.004, g))
+    let dY = -log10f(max(0.004, b))
     let dAvg = (dC + dM + dY) * 0.33333334
     let dirBoost = 1.0 + stock.dirCouplerStrength * max(0.0, stock.sat - 0.65)
-    let dC2 = max(0.0, dAvg + (dC - dAvg) * dirBoost)
-    let dM2 = max(0.0, dAvg + (dM - dAvg) * dirBoost)
-    let dY2 = max(0.0, dAvg + (dY - dAvg) * dirBoost)
+    let dC2 = max(0.0, dAvg + max(-1.15, min(1.15, (dC - dAvg) * dirBoost)))
+    let dM2 = max(0.0, dAvg + max(-1.15, min(1.15, (dM - dAvg) * dirBoost)))
+    let dY2 = max(0.0, dAvg + max(-1.15, min(1.15, (dY - dAvg) * dirBoost)))
     return (powf(10.0, -dC2), powf(10.0, -dM2), powf(10.0, -dY2))
   }
 
@@ -965,9 +965,10 @@ enum SilverHalideEngine {
 
   static func applyGelatinMtfDiffusion(_ rgb: inout [Float], w: Int, h: Int, mtfSigma: Float) {
     let step = max(1, Int((Float(max(w, h)) / 2600.0).rounded()))
-    let alphaR = min(0.32, mtfSigma * 0.28)
-    let alphaG = min(0.20, mtfSigma * 0.16)
-    let alphaB = min(0.10, mtfSigma * 0.07)
+    let resScale = max(0.22, min(1.0, Float(max(w, h)) / 2400.0))
+    let alphaR = min(0.32, mtfSigma * 0.28) * resScale
+    let alphaG = min(0.20, mtfSigma * 0.16) * resScale
+    let alphaB = min(0.10, mtfSigma * 0.07) * resScale
     var temp = [Float](repeating: 0, count: w * h * 3)
 
     temp.withUnsafeMutableBufferPointer { dst in

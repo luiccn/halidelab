@@ -22,11 +22,11 @@ echo "[2/3] Running macOS Swift Golden Parity Test..."
 "$ROOT_DIR/macos/run_parity_test.sh"
 
 echo ""
-echo "[3/3] Running Android Kotlin Unit & Golden Parity Tests..."
+echo "[3/3] Running Android Kotlin & Web Engine Unit + Golden Parity Tests..."
 if [[ -z "${JAVA_HOME:-}" && -d "/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home" ]]; then
   export JAVA_HOME="/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home"
 fi
-"$ROOT_DIR/gradlew" -p "$ROOT_DIR" :app:testDebugUnitTest --rerun-tasks
+"$ROOT_DIR/gradlew" -p "$ROOT_DIR" :app:testDebugUnitTest :web-engine:jvmTest --rerun-tasks
 
 echo ""
 echo "================================================================"
