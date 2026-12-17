@@ -474,14 +474,14 @@ object SilverHalideCoreEngine {
       val hG = developCurve(adjG * (1.0f + gG), stock, pp.effNegGamma, pp.effToe, stock.channelToe[1], stock.channelGamma[1])
       val hB = developCurve(adjB * (1.0f + gB), stock, pp.effNegGamma, pp.effToe, stock.channelToe[2], stock.channelGamma[2])
 
-      val dC = -log10(max(0.002f, hR))
-      val dM = -log10(max(0.002f, hG))
-      val dY = -log10(max(0.002f, hB))
+      val dC = -log10(max(0.004f, hR))
+      val dM = -log10(max(0.004f, hG))
+      val dY = -log10(max(0.004f, hB))
       val dAvg = (dC + dM + dY) * 0.33333334f
       val dirBoost = 1.0f + stock.dirCouplerStrength * max(0.0f, stock.saturationBoost - 0.65f)
-      val cR = 10.0.pow((-max(0.0f, dAvg + (dC - dAvg) * dirBoost)).toDouble()).toFloat()
-      val cG = 10.0.pow((-max(0.0f, dAvg + (dM - dAvg) * dirBoost)).toDouble()).toFloat()
-      val cB = 10.0.pow((-max(0.0f, dAvg + (dY - dAvg) * dirBoost)).toDouble()).toFloat()
+      val cR = 10.0.pow((-max(0.0f, dAvg + ((dC - dAvg) * dirBoost).coerceIn(-1.15f, 1.15f))).toDouble()).toFloat()
+      val cG = 10.0.pow((-max(0.0f, dAvg + ((dM - dAvg) * dirBoost).coerceIn(-1.15f, 1.15f))).toDouble()).toFloat()
+      val cB = 10.0.pow((-max(0.0f, dAvg + ((dY - dAvg) * dirBoost).coerceIn(-1.15f, 1.15f))).toDouble()).toFloat()
 
       val sc = stock.scannerMatrix
       var mR = max(0f, sc[0] * cR + sc[1] * cG + sc[2] * cB)
@@ -712,20 +712,30 @@ object SilverHalideCoreEngine {
     return (enc * 255f).roundToInt().coerceIn(0, 255)
   }
 
+  /**
+   * Converts display-referred sRGB (JPEG / embedded preview) into scene-referred linear light.
+   * Gently relaxes baked-in camera S-curve contrast around 18% gray so applying a second film
+   * H&D x RA-4 curve does not double-crush shadows or clip highlights.
+   */
   fun srgbToLinear(u8: Int): Float {
     val s = (u8 and 0xFF) / 255.0f
     val lin = if (s <= 0.04045f) s / 12.92f else ((s + 0.055f) / 1.055f).pow(2.4f)
-    return if (lin > 0.85f) {
-      val t = (lin - 0.85f) / 0.15f
-      0.85f + 0.15f * t + 0.85f * t * t * t
-    } else lin
+    // Relax baked-in JPEG contrast (~gamma 0.84 around 0.18 middle gray)
+    val relaxed = if (lin > 1e-5f) 0.18f * (lin / 0.18f).pow(0.84f) else 0f
+    // Smooth highlight headroom reconstruction above 0.78 for natural film shoulder & halation
+    return if (relaxed > 0.78f) {
+      val t = (relaxed - 0.78f) / 0.22f
+      0.78f + 0.22f * t + 0.75f * t * t * t
+    } else relaxed
   }
 
   private fun applyGelatinMtfDiffusion(rgb: FloatArray, w: Int, h: Int, mtfSigma: Float) {
+    // Scale optical diffusion proportionally to resolution so 1100px previews stay crisp
+    val resScale = (max(w, h).toFloat() / 2400f).coerceIn(0.22f, 1.0f)
     val sGreen = (mtfSigma * 0.45f).coerceIn(0f, 0.85f)
     val sRed = mtfSigma.coerceIn(0f, 1.25f)
-    val rBlend = (sRed * 0.28f).coerceIn(0f, 0.40f)
-    val gBlend = (sGreen * 0.20f).coerceIn(0f, 0.26f)
+    val rBlend = (sRed * 0.28f * resScale).coerceIn(0f, 0.40f)
+    val gBlend = (sGreen * 0.20f * resScale).coerceIn(0f, 0.26f)
     if (rBlend <= 0.005f && gBlend <= 0.005f) return
 
     val rPlane = FloatArray(w * h)
